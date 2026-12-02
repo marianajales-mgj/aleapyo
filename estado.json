@@ -60,17 +60,6 @@
           "pl": "Rodrigo"
         },
         {
-          "id": "emp1794850010982",
-          "nome": "Track&Field",
-          "jovens": 7,
-          "status": "Em aberto",
-          "turma": "EM12",
-          "dia": "sexta",
-          "sala": "Sala 1",
-          "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
-        },
-        {
           "id": "emp1794850735079",
           "nome": "Alice",
           "jovens": 2,
@@ -252,6 +241,17 @@
           "id": "emp1796212560966",
           "nome": "Sumup",
           "jovens": 1,
+          "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null,
+          "pl": null
+        },
+        {
+          "id": "emp1796213267637",
+          "nome": "Track&Field",
+          "jovens": 7,
           "status": "Em aberto",
           "turma": null,
           "dia": null,
