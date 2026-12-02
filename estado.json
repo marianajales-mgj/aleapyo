@@ -115,17 +115,6 @@
           "pl": "Novo(a) PL"
         },
         {
-          "id": "emp1794850813542",
-          "nome": "Sumup",
-          "jovens": 1,
-          "status": "Em aberto",
-          "turma": "DM19",
-          "dia": "quinta",
-          "sala": "Sala 2",
-          "unidade": "Polo Liberdade",
-          "pl": "Rodrigo"
-        },
-        {
           "id": "emp1794850819134",
           "nome": "Nubank",
           "jovens": 1,
@@ -258,6 +247,17 @@
           "dia": null,
           "sala": null,
           "unidade": null
+        },
+        {
+          "id": "emp1796212560966",
+          "nome": "Sumup",
+          "jovens": 1,
+          "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null,
+          "pl": null
         }
       ]
     },
