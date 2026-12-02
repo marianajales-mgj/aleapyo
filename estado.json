@@ -71,17 +71,6 @@
           "pl": "Marialice"
         },
         {
-          "id": "emp1794850781398",
-          "nome": "Rappi",
-          "jovens": 1,
-          "status": "Confirmado",
-          "turma": "DM18",
-          "dia": "quinta",
-          "sala": "Sala 1",
-          "unidade": "Polo Liberdade",
-          "pl": "Marialice"
-        },
-        {
           "id": "emp1794850795198",
           "nome": "KFC",
           "jovens": 2,
@@ -253,6 +242,17 @@
           "nome": "Elo",
           "jovens": 1,
           "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null,
+          "pl": null
+        },
+        {
+          "id": "emp1796214824998",
+          "nome": "Rappi",
+          "jovens": 1,
+          "status": "Confirmado",
           "turma": null,
           "dia": null,
           "sala": null,
