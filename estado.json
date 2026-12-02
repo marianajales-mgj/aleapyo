@@ -93,17 +93,6 @@
           "pl": "Rodrigo"
         },
         {
-          "id": "emp1794850809561",
-          "nome": "Elo",
-          "jovens": 1,
-          "status": "Em aberto",
-          "turma": "EM12",
-          "dia": "sexta",
-          "sala": "Sala 1",
-          "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
-        },
-        {
           "id": "emp1794850819134",
           "nome": "Nubank",
           "jovens": 1,
@@ -252,6 +241,17 @@
           "id": "emp1796213267637",
           "nome": "Track&Field",
           "jovens": 7,
+          "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null,
+          "pl": null
+        },
+        {
+          "id": "emp1796213286310",
+          "nome": "Elo",
+          "jovens": 1,
           "status": "Em aberto",
           "turma": null,
           "dia": null,
