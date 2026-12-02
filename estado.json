@@ -696,9 +696,10 @@
       "ate": "2027-06-08"
     },
     "Polo Liberdade|Sala 1|quinta": {
-      "estado": "aberta",
-      "turmas": 3,
-      "em": "2026-11-12"
+      "estado": "indisponivel",
+      "turmas": 4,
+      "em": "2026-12-02",
+      "ate": "2028-03-08"
     }
   }
 }
