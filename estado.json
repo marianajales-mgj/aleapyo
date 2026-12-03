@@ -158,7 +158,7 @@
           "nome": "Disney",
           "jovens": 35,
           "status": "Confirmado",
-          "turma": "EM14",
+          "turma": "EM13",
           "dia": "sexta",
           "sala": "Sala 1",
           "unidade": "Polo Liberdade",
@@ -171,7 +171,7 @@
           "status": "Confirmado",
           "turma": "EM14",
           "dia": "sexta",
-          "sala": "Sala 1",
+          "sala": "Sala 2",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL"
         },
@@ -597,10 +597,19 @@
       "pl": "Marialice",
       "entrada": "2026-12-07"
     },
+    "EM13": {
+      "nome": "EM13",
+      "dia": "sexta",
+      "sala": "Sala 1",
+      "unidade": "Polo Liberdade",
+      "modalidade": "presencial",
+      "pl": "Novo(a) PL",
+      "entrada": "2027-01-11"
+    },
     "EM14": {
       "nome": "EM14",
       "dia": "sexta",
-      "sala": "Sala 1",
+      "sala": "Sala 2",
       "unidade": "Polo Liberdade",
       "modalidade": "presencial",
       "pl": "Novo(a) PL",
