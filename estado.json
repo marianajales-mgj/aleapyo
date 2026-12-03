@@ -22,7 +22,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -33,7 +33,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -44,7 +44,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -110,7 +110,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -121,7 +121,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -132,7 +132,7 @@
           "status": "Confirmado",
           "turma": "EM12",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -582,7 +582,7 @@
     "EM12": {
       "nome": "EM12",
       "dia": "sexta",
-      "sala": "Sala 2",
+      "sala": "Sala 1",
       "unidade": "Polo Liberdade",
       "modalidade": "presencial",
       "pl": "Novo(a) PL 2",
