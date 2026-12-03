@@ -444,6 +444,13 @@
       "turma_id": "",
       "modalidade": "presencial",
       "curso": "assistente_adm"
+    },
+    {
+      "id": "turma1796333973231",
+      "nome": "EM14",
+      "turma_id": "",
+      "modalidade": "presencial",
+      "curso": ""
     }
   ],
   "alocacoesTurmas": {
