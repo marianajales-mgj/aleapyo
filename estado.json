@@ -171,7 +171,7 @@
           "status": "Confirmado",
           "turma": "EM14",
           "dia": "sexta",
-          "sala": "Sala 2",
+          "sala": "Sala 1",
           "unidade": "Polo Liberdade",
           "pl": "Novo(a) PL 2"
         },
@@ -609,7 +609,7 @@
     "EM14": {
       "nome": "EM14",
       "dia": "sexta",
-      "sala": "Sala 2",
+      "sala": "Sala 1",
       "unidade": "Polo Liberdade",
       "modalidade": "presencial",
       "pl": "Novo(a) PL 2",
