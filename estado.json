@@ -24,7 +24,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1794486241460",
@@ -35,7 +35,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1794490036349",
@@ -46,7 +46,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1794849951431",
@@ -112,7 +112,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1795638898579",
@@ -123,7 +123,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1796058283672",
@@ -134,7 +134,7 @@
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
+          "pl": "Novo(a) PL 2"
         },
         {
           "id": "emp1796211572253",
@@ -585,7 +585,7 @@
       "sala": "Sala 2",
       "unidade": "Polo Liberdade",
       "modalidade": "presencial",
-      "pl": "Novo(a) PL",
+      "pl": "Novo(a) PL 2",
       "entrada": "2026-12-07"
     },
     "DM18": {
