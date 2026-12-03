@@ -442,7 +442,15 @@
       "id": "turma1793187122779",
       "nome": "BM8",
       "turma_id": "",
-      "modalidade": "presencial"
+      "modalidade": "presencial",
+      "curso": ""
+    },
+    {
+      "id": "turma1796333939503",
+      "nome": "EM12",
+      "turma_id": "",
+      "modalidade": "presencial",
+      "curso": ""
     }
   ],
   "alocacoesTurmas": {
