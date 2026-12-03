@@ -554,7 +554,7 @@ async function loadEstado(){
 
 function montarPayloadEstado(){
   const plsExtras=plsState.filter(p=>p.nome!=='Manu'&&p.nome!=='Carol').map(p=>({nome:p.nome,alocados:p.alocados,cor:(plCores[p.nome]||{}).bg}));
-  const cronTurmasSalvar=cronTurmas.map(t=>({id:t.id,nome:t.nome,turma_id:t.turma_id,modalidade:t.modalidade}));
+  const cronTurmasSalvar=cronTurmas.map(t=>({id:t.id,nome:t.nome,turma_id:t.turma_id,modalidade:t.modalidade,curso:t.curso||''}));
   registrarAlocacoes();
   return {entradas,entradasHibrido,pls:plsExtras,unidades,cronTurmas:cronTurmasSalvar,alocacoesTurmas,decisoesSalas};
 }
@@ -710,7 +710,9 @@ let _moverEid=null,_moverEmpid=null;
 // prontas) é reenviado a cada geração, não persiste — só o texto cru fica em memória.
 let cronTurmas=[]; // [{id,nome,turma_id,planoAulaTexto,planoAulaNome}]
 let cronResultado=null; // resultado da última geração (não persiste)
-let cronImportado=null; // {linhas,naoResolvidos,nomeArquivo,turmaIds:{nome:turma_id}} — cronograma pronto importado (não persiste)
+let cronImportado=null; // {texto,curso,linhas,naoResolvidos,nomeArquivo,turmaIds:{nome:turma_id}} — cronograma pronto importado (não persiste)
+let cronCursoVer='assistente_adm'; // aba de curso aberta em "Ver calendarização"
+let cronListaAberta=false;         // "Ver calendarização" aberto (pra não fechar ao trocar de aba de curso)
 
 // ── OCUPAÇÃO ──
 const DURACAO_CONTRATO_MESES=15;
@@ -2597,8 +2599,9 @@ function cronParseCSVGenerico(text){
     return campos;
   });
 }
-// Calendarização pedagógica fixa (trilha padrão "Aprendizagem Leapy — Base para o Salto").
-// Muda raramente — quando mudar, atualizar este CSV embutido (não é upload).
+// Calendarização ANTERIOR (genérica, IDs pré-2.0). Cada curso passa a ter a sua própria lista (ver CRON_CURSOS):
+// o Assistente Administrativo já tem a dele (abaixo); Técnico em RH e Técnico em Administração seguem nesta
+// até receberem a lista própria. Também serve de reserva pra reconhecer nomes antigos no "sincronizado".
 const CRON_CALENDARIZACAO_PADRAO_CSV=`# Aulas,Classificação dia,Tipo,Arco,Trilha,ID,Tema
 1,Imersão,Atividade,,Base para o Salto,338,Integração e Pertencimento
 2,Imersão,Atividade,,Base para o Salto,339,Autoconhecimento e Responsabilidade Coletiva
@@ -2672,6 +2675,83 @@ const CRON_CALENDARIZACAO_PADRAO_CSV=`# Aulas,Classificação dia,Tipo,Arco,Tril
 65,Aula Semanal,Módulo,,O Jogo Profissional,33,Saúde no trabalho
 66,Aula Semanal,Módulo,,O Jogo Profissional,40,Planejamento financeiro
 67,Aula Semanal,Módulo,,O Jogo Profissional,7,Projeto de vida`;
+// Calendarização do curso ASSISTENTE ADMINISTRATIVO (Jovem Aprendiz, presencial) — grade 2.0 vigente, conferida
+// linha a linha com a aba "Curso - Assistente Adm" da planilha de de-para (IDs do Backoffice). Cada parte de
+// Raciocínio analítico, Lógica de Programação e Fundamentos de Estatística é um módulo próprio (um ID por semana).
+// Aulas 1, 2 e 7 (atividades de imersão) usam os IDs 338/339/340, que já existem no Backoffice (a aba mostra "-").
+const CRON_CALENDARIZACAO_ASSISTENTE_ADM_CSV=`# Aulas,Classificação dia,Tipo,Arco,Trilha,ID,Tema,CH
+1,Imersão,Atividade,,Base para o Salto,338,Integração e Pertencimento,6
+2,Imersão,Atividade,,Base para o Salto,339,Autoconhecimento e Responsabilidade Coletiva,6
+3,Imersão,Módulo,,Base para o Salto,345,Aprendendo a aprender 2.0,6
+4,Imersão,Módulo,Microsoft,Base para o Salto,403,Ferramentas Básicas de Trabalho - Microsoft 2.0,6
+4,Imersão,Módulo,Google,Base para o Salto,402,Ferramentas para o Trabalho: Google 2.0,6
+5,Imersão,Módulo,,Base para o Salto,17,Direito trabalhistas + Lei do Jovem aprendiz,6
+6,Imersão,Módulo,,Base para o Salto,407,Meus primeiros 90 dias 2.0,6
+7,Imersão,Atividade,,Base para o Salto,340,Consolidação e Transição,6
+8,Aula Semanal,Módulo,,Protagonismo em Ação,97,Construção de hábitos,6
+9,Aula Semanal,Atividade,,Protagonismo em Ação,-,Atividade prática - Construção de hábitos,6
+10,Aula Semanal,Módulo,,Protagonismo em Ação,311,Protagonismo e autoliderança,6
+11,Aula Semanal,Módulo,,Protagonismo em Ação,36,Gestão de tempo e produtividade,6
+12,Aula Semanal,Módulo,,Protagonismo em Ação,11,Planejamento de carreira,6
+13,Aula Semanal,Módulo,,Protagonismo em Ação,418,Pensamento sistêmico 2.0,6
+14,Aula Semanal,Módulo,,A Soma de Todos,310,Gestão emocional,6
+15,Aula Semanal,Módulo,,A Soma de Todos,249,Comunicação,6
+16,Aula Semanal,Módulo,,A Soma de Todos,21,Relacionamentos interpessoais,6
+17,Aula Semanal,Módulo,,A Soma de Todos,58,Feedback assertivo,6
+18,Aula Semanal,Módulo,,A Soma de Todos,337,"Diversidade, equidade e inclusão",6
+19,Aula Semanal,Módulo,,Salto Digital,343,Fundamentos de IA para o Dia a Dia,6
+20,Aula Semanal,Módulo,,Salto Digital,10,Privacidade de Dados,6
+21,Aula Semanal,Módulo,,Salto Digital,42,Resolução de Problemas,6
+21,Aula Semanal,Módulo,Google,Salto Digital,329,Google Sheets - Parte 1,6
+22,Aula Semanal,Módulo,Microsoft,Salto Digital,330,Excel - Parte 1,6
+22,Aula Semanal,Módulo,Google,Salto Digital,331,Google Sheets - Parte 2,6
+23,Aula Semanal,Módulo,Microsoft,Salto Digital,332,Excel - Parte 2,6
+23,Aula Semanal,Módulo,Google,Salto Digital,333,Google Sheets - Parte 3,6
+24,Aula Semanal,Módulo,Microsoft,Salto Digital,335,Excel - Parte 3,6
+24,Aula Semanal,Módulo,Google,Salto Digital,334,Google Sheets - Parte 4,6
+25,Aula Semanal,Módulo,Microsoft,Salto Digital,336,Excel - Parte 4,6
+26,Aula Semanal,Atividade,,Impulso Extra,-,Semana de Atividades Variadas + Recuperação de Módulo,6
+27,Aula Semanal,Módulo,,Arquitetando Soluções,408,Raciocínio analítico 2.0 – Parte 1,6
+28,Aula Semanal,Módulo,,Arquitetando Soluções,409,Raciocínio analítico 2.0 – Parte 2,6
+29,Aula Semanal,Módulo,,Arquitetando Soluções,410,Raciocínio analítico 2.0 – Parte 3,6
+30,Aula Semanal,Módulo,,Arquitetando Soluções,414,Lógica de Programação · Parte 1/4,6
+31,Aula Semanal,Módulo,,Arquitetando Soluções,415,Lógica de Programação · Parte 2/4,6
+32,Aula Semanal,Módulo,,Arquitetando Soluções,416,Lógica de Programação · Parte 3/4,6
+33,Aula Semanal,Módulo,,Arquitetando Soluções,417,Lógica de Programação · Parte 4/4,6
+34,Aula Semanal,Módulo,,Tem que Parar de Pé,20,Introdução a Adm,6
+35,Aula Semanal,Módulo,,Tem que Parar de Pé,32,Planejamento de um negócio,6
+36,Aula Semanal,Módulo,,Tem que Parar de Pé,5,Marketing,6
+37,Aula Semanal,Módulo,,Obcecados por Crescer,6,Empreendedor 1 a 1,6
+38,Aula Semanal,Módulo,,Obcecados por Crescer,319,Projeto Empreendedor - Entrega 1,6
+39,Aula Semanal,Módulo,,Tem que Parar de Pé,24,Finanças corporativas,6
+40,Aula Semanal,Módulo,,Tem que Parar de Pé,346,Recursos Humanos 2.0,6
+41,Aula Semanal,Módulo,,Tem que Parar de Pé,341,Gestão de Projetos,6
+42,Aula Semanal,Módulo,,Tem que Parar de Pé,94,Métodos Ágeis,6
+43,Aula Semanal,Módulo,,Obcecados por Crescer,320,Projeto Empreendedor - Entrega 2,6
+44,Aula Semanal,Atividade,,Obcecados por Crescer,-,Atividade prática - Fundamentos e base de estatísticas ligado ao Projeto Empreendedor,6
+45,Aula Semanal,Módulo,,Obcecados por Crescer,321,Projeto Empreendedor - Entrega 3,6
+46,Aula Semanal,Módulo,,Decisões que Escalam,404,Introdução a estatística 2.0,6
+47,Aula Semanal,Módulo,,Decisões que Escalam,405,Fundamentos e Bases de Estatística – Aula 1,6
+48,Aula Semanal,Módulo,,Decisões que Escalam,406,Fundamentos e Bases de Estatística – Aula 2,6
+49,Aula Semanal,Módulo,,Decisões que Escalam,412,Fundamentos e Bases de Estatística – Aula 3,6
+50,Aula Semanal,Atividade,,Impulso Extra,-,Semana de Atividades Variadas + Recuperação de Módulo,6
+51,Aula Semanal,Módulo,,Obcecados por Crescer,322,Projeto Empreendedor - Entrega 4,6
+52,Aula Semanal,Módulo,,Obcecados por Crescer,323,Projeto Empreendedor - Entrega 5,6
+53,Aula Semanal,Módulo,,Decisões que Escalam,312,Análise de Dados com SQL - Parte 1/4,6
+54,Aula Semanal,Módulo,,Decisões que Escalam,314,Análise de Dados com SQL - Parte 2/4,6
+55,Aula Semanal,Módulo,,Decisões que Escalam,316,Análise de Dados com SQL - Parte 3/4,6
+56,Aula Semanal,Módulo,,Decisões que Escalam,317,Análise de Dados com SQL - Parte 4/4,6
+57,Aula Semanal,Atividade,,Impulso Extra,-,Semana de Atividades Variadas + Recuperação de Módulo,6
+58,Aula Semanal,Atividade,,Obcecados por Crescer,-,Apresentação Final Projeto Empreendedor,6
+59,Aula Semanal,Módulo,,Decisões que Escalam,313,Visualização de dados - Parte 1/4,6
+60,Aula Semanal,Módulo,,Decisões que Escalam,315,Visualização de dados - Parte 2/4,6
+61,Aula Semanal,Atividade,,Impulso Extra,-,Semana de Atividades Variadas + Recuperação de Módulo,6
+62,Aula Semanal,Módulo,,O Jogo Profissional,25,Ética,6
+63,Aula Semanal,Módulo,,O Jogo Profissional,251,Negociação e comunicação empresarial,6
+64,Aula Semanal,Módulo,,O Jogo Profissional,31,Inovação no dia a dia do trabalho,6
+65,Aula Semanal,Módulo,,O Jogo Profissional,33,Saúde no trabalho,6
+66,Aula Semanal,Módulo,,O Jogo Profissional,40,Planejamento financeiro,6
+67,Aula Semanal,Módulo,,O Jogo Profissional,7,Projeto de vida,6`;
 // Calendarização do Curso Híbrido (Assistente de Gestão de Dados - Economia 4.0), vigente a partir de 05/10/2026.
 // Fases: Imersão inicial (aulas 1–10) → Aula Semanal (11–57) → Imersão final (58–67). Linhas com ID vazio ou "-"
 // ainda não têm módulo/atividade cadastrado no backoffice. Alimenta o gerador do Híbrido (cronGerar).
@@ -2748,6 +2828,19 @@ const CRON_CALENDARIZACAO_HIBRIDO_CSV=`# Aulas,Classificação dia,Tipo,Arco,Tri
 65,Imersão final,Módulo,,O Jogo Profissional,33,Saúde no trabalho,6
 66,Imersão final,Módulo,,O Jogo Profissional,40,Planejamento financeiro,6
 67,Imersão final,Módulo,,O Jogo Profissional,7,Projeto de vida,6`;
+// Cursos do Gerador de Cronogramas. Cada curso tem a SUA lista de módulos; na hora de gerar é obrigatório escolher o curso.
+// `aguardando`: ainda usa a lista genérica anterior, até a aba própria do curso ser carregada.
+const CRON_CURSOS={
+  assistente_adm:{nome:'Assistente Administrativo',modalidade:'presencial',csv:CRON_CALENDARIZACAO_ASSISTENTE_ADM_CSV,fonte:'aba "Curso - Assistente Adm"'},
+  tecnico_rh:{nome:'Técnico em RH',modalidade:'presencial',csv:CRON_CALENDARIZACAO_PADRAO_CSV,aguardando:true},
+  tecnico_adm:{nome:'Técnico em Administração',modalidade:'presencial',csv:CRON_CALENDARIZACAO_PADRAO_CSV,aguardando:true},
+  gestao_dados:{nome:'Assistente de Gestão de Dados - Economia 4.0',modalidade:'hibrido',csv:CRON_CALENDARIZACAO_HIBRIDO_CSV,fonte:'vigente a partir de 05/10/2026'}
+};
+// Turmas antigas (salvas antes da escolha de curso): híbrido só pode ser Gestão de Dados; presencial NÃO dá pra adivinhar.
+function cronCursoDe(t){
+  if(t&&t.curso&&CRON_CURSOS[t.curso])return t.curso;
+  return t&&t.modalidade==='hibrido'?'gestao_dados':null;
+}
 function cronParseCalendarizacaoCSV(text){
   const linhas=cronParseCSVGenerico(text);
   if(!linhas.length)return [];
@@ -2770,7 +2863,7 @@ const CRON_ALIAS_TEMA={
   'IA e o impacto no mercado do trabalho':'Fundamentos de IA para o Dia a Dia',
 };
 function cronBaseTema(t){
-  return t.replace(/\s*-\s*Parte\s*\d+(\/\d+)?\s*$/i,'').replace(/\s*Parte\s*\d+\/\d+\s*$/i,'').trim();
+  return t.replace(/\s*[-–·]\s*Parte\s*\d+(\/\d+)?\s*$/i,'').replace(/\s*Parte\s*\d+\/\d+\s*$/i,'').trim();
 }
 function construirLookupTema(calendarizacao){
   const map={};
@@ -3123,22 +3216,42 @@ function cronXlsxSincronizadoParaCSV(arrayBuffer){
   const ws=wb.Sheets[wb.SheetNames[0]];
   return XLSX.utils.sheet_to_csv(ws);
 }
+// ID de cada módulo pelo NOME, usando a lista do curso escolhido. O que não existir nela cai na lista anterior
+// (genérica, pra reconhecer nomes antigos como "Raciocínio analítico" → 34) e depois nas listas dos outros cursos
+// (o ID de um módulo é o mesmo em qualquer curso).
+function cronLookupParaCurso(cursoKey){
+  const lookup=construirLookupTema(cronParseCalendarizacaoCSV(CRON_CURSOS[cursoKey].csv));
+  [CRON_CALENDARIZACAO_PADRAO_CSV,...Object.values(CRON_CURSOS).map(c=>c.csv)].forEach(csv=>{
+    const extra=construirLookupTema(cronParseCalendarizacaoCSV(csv));
+    Object.keys(extra).forEach(tema=>{if(lookup[tema]==null)lookup[tema]=extra[tema];});
+  });
+  return lookup;
+}
+let cronImportCurso=''; // curso escolhido pro cronograma sincronizado importado (obrigatório)
+// Resolve (ou re-resolve, se trocar o curso) os IDs do arquivo importado, preservando os IDs de turma já digitados.
+function cronResolverImportado(){
+  if(!cronImportado||!cronImportCurso)return;
+  const {linhas,naoResolvidos}=cronParseSincronizadoCSV(cronImportado.texto,cronLookupParaCurso(cronImportCurso));
+  const turmaIds={};
+  linhas.forEach(l=>l.turmasPresentes.forEach(t=>{if(turmaIds[t]===undefined)turmaIds[t]=(cronImportado.turmaIds||{})[t]||'';}));
+  cronImportado={...cronImportado,linhas,naoResolvidos,turmaIds,curso:cronImportCurso};
+}
+function cronEscolherCursoImport(valor){
+  cronImportCurso=valor;
+  cronResolverImportado();
+  renderCronogramas();
+}
 function cronCarregarSincronizado(input){
   const file=input.files[0];if(!file)return;
+  if(!cronImportCurso){alert('Escolha primeiro o curso (Assistente Administrativo, Técnico em RH, Técnico em Administração ou Gestão de Dados) — é ele que define a lista de módulos usada pra achar os IDs.');input.value='';return;}
   const ehXlsx=/\.xlsx?$/i.test(file.name);
   const reader=new FileReader();
   reader.onload=e=>{
     try{
       const texto=ehXlsx?cronXlsxSincronizadoParaCSV(e.target.result):e.target.result;
-      const lookup=construirLookupTema(cronParseCalendarizacaoCSV(CRON_CALENDARIZACAO_PADRAO_CSV));
-      // Nomes que só existem na lista do Híbrido (ex: "Aprendendo a aprender 2.0"); na dúvida vale a lista do Presencial.
-      const lookupHib=construirLookupTema(cronParseCalendarizacaoCSV(CRON_CALENDARIZACAO_HIBRIDO_CSV));
-      Object.keys(lookupHib).forEach(tema=>{if(lookup[tema]==null)lookup[tema]=lookupHib[tema];});
-      const {linhas,naoResolvidos}=cronParseSincronizadoCSV(texto,lookup);
-      const turmaIds={};
-      linhas.forEach(l=>l.turmasPresentes.forEach(t=>{if(turmaIds[t]===undefined)turmaIds[t]='';}));
-      cronImportado={linhas,naoResolvidos,nomeArquivo:file.name,turmaIds};
-    }catch(err){alert('Erro ao ler o arquivo: '+err.message);return;}
+      cronImportado={texto,nomeArquivo:file.name,linhas:[],naoResolvidos:[],turmaIds:{}};
+      cronResolverImportado();
+    }catch(err){cronImportado=null;alert('Erro ao ler o arquivo: '+err.message);return;}
     renderCronogramas();
   };
   if(ehXlsx)reader.readAsArrayBuffer(file);else reader.readAsText(file,'utf-8');
@@ -3157,9 +3270,15 @@ function cronBaixarBackofficeImportado(nome){
 
 // ── GERADOR DE CRONOGRAMAS — UI ──
 // As abas de simulação (Presencial/Híbrido) já sabem nome, dia, sala e modalidade de cada turma —
-// o gerador lê isso direto em vez de pedir de novo. Modalidade decide a lista de módulos: toda turma
-// da Simulação Presencial usa a lista 1 (Técnico ADM/RH, Assistente Administrativo); toda turma da
-// Simulação Híbrido usa a lista 2 (Gestão de Dados, CRON_CALENDARIZACAO_HIBRIDO_CSV).
+// o gerador lê isso direto em vez de pedir de novo. O CURSO é que decide a lista de módulos (CRON_CURSOS) e a
+// simulação não sabe qual é: no presencial ela escolhe o curso em cada turma (obrigatório pra gerar);
+// toda turma da Simulação Híbrido é Gestão de Dados.
+function cronOpcoesCurso(sel){
+  const opt=k=>`<option value="${k}" ${k===sel?'selected':''}>${CRON_CURSOS[k].nome}</option>`;
+  const ks=Object.keys(CRON_CURSOS);
+  return `<optgroup label="Presencial">${ks.filter(k=>CRON_CURSOS[k].modalidade==='presencial').map(opt).join('')}</optgroup>
+    <optgroup label="Híbrido">${ks.filter(k=>CRON_CURSOS[k].modalidade==='hibrido').map(opt).join('')}</optgroup>`;
+}
 function cronTurmasDisponiveis(){
   const porNome={};
   entradas.forEach(e=>e.empresas.forEach(emp=>{
@@ -3186,18 +3305,19 @@ function cronAdicionarSlotsPrevia(primeira){
     .sort((a,b)=>a.entrada<b.entrada?-1:a.entrada>b.entrada?1:0).slice(0,2):[];
   for(let k=0;k<2;k++){
     const s=prox[k];
-    cronTurmas.push({id:'turma'+Date.now()+'p'+k,nome:s?s.nome:'',turma_id:'',modalidade:cronTurmas[0].modalidade,entrada:s?s.entrada:'',planoAulaTexto:'',planoAulaNome:'',previa:true});
+    cronTurmas.push({id:'turma'+Date.now()+'p'+k,nome:s?s.nome:'',turma_id:'',modalidade:cronTurmas[0].modalidade,curso:cronTurmas[0].curso||'',entrada:s?s.entrada:'',planoAulaTexto:'',planoAulaNome:'',previa:true});
   }
 }
 function cronUsarTurmaSimulada(nome){
   const disp=cronTurmasDisponiveis().find(t=>t.nome===nome);if(!disp)return;
   if(cronTurmas.find(t=>t.nome===nome))return;
-  cronTurmas.push({id:'turma'+Date.now(),nome:disp.nome,turma_id:'',modalidade:disp.modalidade,entrada:disp.entrada,planoAulaTexto:'',planoAulaNome:''});
+  // Híbrido só tem um curso (Gestão de Dados); no presencial o curso NÃO vem da simulação — ela escolhe no cartão da turma.
+  cronTurmas.push({id:'turma'+Date.now(),nome:disp.nome,turma_id:'',modalidade:disp.modalidade,curso:disp.modalidade==='hibrido'?'gestao_dados':'',entrada:disp.entrada,planoAulaTexto:'',planoAulaNome:''});
   cronAdicionarSlotsPrevia(disp);
   renderCronogramas();saveEstado();
 }
 function cronAddTurma(){
-  cronTurmas.push({id:'turma'+Date.now(),nome:'',turma_id:'',modalidade:'presencial',planoAulaTexto:'',planoAulaNome:''});
+  cronTurmas.push({id:'turma'+Date.now(),nome:'',turma_id:'',modalidade:'presencial',curso:'',planoAulaTexto:'',planoAulaNome:''});
   cronAdicionarSlotsPrevia();
   renderCronogramas();saveEstado();
 }
@@ -3208,6 +3328,15 @@ function cronRemoverTurma(id){
 function cronAtualizarTurma(id,campo,valor){
   const t=cronTurmas.find(x=>x.id===id);if(!t)return;
   t[campo]=valor;
+  renderCronogramas();saveEstado();
+}
+// Escolha do curso da turma. A modalidade vem do curso. As outras turmas da geração, da mesma modalidade, que ainda
+// estão SEM curso (ex: as "próximas entradas" da sala) herdam a escolha — turma que já tem curso nunca é trocada sozinha.
+function cronAtualizarCurso(id,valor){
+  const t=cronTurmas.find(x=>x.id===id);if(!t)return;
+  t.curso=valor;
+  if(valor)t.modalidade=CRON_CURSOS[valor].modalidade;
+  if(valor)cronTurmas.forEach(o=>{if(o!==t&&!cronCursoDe(o)&&o.modalidade===t.modalidade){o.curso=valor;}});
   renderCronogramas();saveEstado();
 }
 // Aceita .xlsx direto (formato do Gerador de Calendário) além de .csv — converte a planilha
@@ -3255,27 +3384,32 @@ function cronGerar(){
   // ID do Directus só existe no momento da importação real — fica em branco aqui, ela preenche depois.
   const turmasValidas=cronTurmas.filter(t=>t.nome&&t.planoAulaTexto);
   if(!turmasValidas.length){alert('Preencha nome e o plano de aula de pelo menos uma turma.');return;}
-  // Cada modalidade é uma sala independente, com a sua própria calendarização; se vierem as duas, gera separado e junta.
-  const calPres=cronParseCalendarizacaoCSV(CRON_CALENDARIZACAO_PADRAO_CSV);
-  const calHib=cronParseCalendarizacaoCSV(CRON_CALENDARIZACAO_HIBRIDO_CSV);
+  // O curso decide a lista de módulos — sem curso escolhido não gera (não dá pra adivinhar: AM/BM podem ser de cursos diferentes).
+  const semCurso=turmasValidas.filter(t=>!cronCursoDe(t));
+  if(semCurso.length){alert('Escolha o curso de cada turma antes de gerar (Assistente Administrativo, Técnico em RH, Técnico em Administração ou Gestão de Dados). Faltando em: '+semCurso.map(t=>t.nome).join(', ')+'.');return;}
+  // Cada curso é uma sala independente, com a sua própria lista de módulos; se vierem vários, gera separado e junta.
   const blocos=(cal,fase)=>cronAgruparBlocosPorOrdem(cal.filter(l=>l.fase===fase));
-  const grupos=[
-    {nome:'Presencial',turmas:turmasValidas.filter(t=>t.modalidade!=='hibrido'),
-     gerar:ts=>cronGerarSala(ts,blocos(calPres,'Imersão'),blocos(calPres,'Aula Semanal'))},
-    {nome:'Híbrido',turmas:turmasValidas.filter(t=>t.modalidade==='hibrido'),
-     gerar:ts=>cronGerarSala(ts,{inicial:blocos(calHib,'Imersão inicial'),final:blocos(calHib,'Imersão final')},blocos(calHib,'Aula Semanal'),{estrito:true,ordensFixas:CRON_ORDENS_FIXAS_HIBRIDO})}
-  ].filter(g=>g.turmas.length);
+  const grupos=Object.keys(CRON_CURSOS).map(k=>{
+    const cur=CRON_CURSOS[k];
+    const cal=cronParseCalendarizacaoCSV(cur.csv);
+    const ehHib=cur.modalidade==='hibrido';
+    return {chave:k,nome:cur.nome,aguardando:!!cur.aguardando,turmas:turmasValidas.filter(t=>cronCursoDe(t)===k),
+      gerar:ts=>ehHib
+        ?cronGerarSala(ts,{inicial:blocos(cal,'Imersão inicial'),final:blocos(cal,'Imersão final')},blocos(cal,'Aula Semanal'),{estrito:true,ordensFixas:CRON_ORDENS_FIXAS_HIBRIDO})
+        :cronGerarSala(ts,blocos(cal,'Imersão'),blocos(cal,'Aula Semanal'))};
+  }).filter(g=>g.turmas.length);
   let linhas=[],alertas=[];
   grupos.forEach(g=>{
+    if(g.aguardando)alertas.push(`${g.nome}: este curso ainda usa a lista de módulos ANTERIOR (genérica, IDs pré-2.0) — a lista própria dele ainda não foi carregada no Aleapyo. Confira os módulos antes de importar.`);
     const r=g.gerar(g.turmas.map(t=>({nome:t.nome,plano:cronParsePlanoAulaCSV(t.planoAulaTexto)})));
     linhas=linhas.concat(r.linhas);
     r.alertas.forEach(a=>alertas.push(grupos.length>1?`[${g.nome}] ${a}`:a));
   });
   if(grupos.length>1){
     linhas.sort((a,b)=>a.dataInicio-b.dataInicio);
-    alertas.unshift('Presencial e Híbrido foram gerados separadamente (são salas independentes, cada uma com a sua calendarização); o CSV sincronizado traz os dois juntos.');
+    alertas.unshift('Cursos diferentes foram gerados separadamente (são salas independentes, cada uma com a sua lista de módulos); o CSV sincronizado traz todos juntos.');
   }
-  cronResultado={linhas,alertas,turmas:turmasValidas};
+  cronResultado={linhas,alertas,turmas:turmasValidas,cursos:grupos.map(g=>g.nome)};
   renderCronogramas();
 }
 function cronBaixarSincronizado(){
@@ -3317,25 +3451,38 @@ function renderCronogramas(){
     <div style="font-size:12px;color:var(--mu)">Pra cada turma, suba o plano de aula do Gerador de Calendário (.xlsx ou .csv, com as datas de imersão/aulas/feriados já prontas). O Aleapyo encaixa os módulos da calendarização e gera o cronograma pra PL e o CSV de importação do backoffice.</div>
   </div>`;
 
-  h+=`<details style="margin-bottom:16px">
-    <summary style="cursor:pointer;font-weight:700;font-size:13px;padding:8px 0">📖 Ver calendarização (lista de módulos) — só pra consulta</summary>
+  // Uma aba por curso — cada curso tem a sua lista de módulos.
+  const cursoVer=CRON_CURSOS[cronCursoVer]?cronCursoVer:'assistente_adm';
+  const curV=CRON_CURSOS[cursoVer];
+  h+=`<details ${cronListaAberta?'open':''} ontoggle="cronListaAberta=this.open" style="margin-bottom:16px">
+    <summary style="cursor:pointer;font-weight:700;font-size:13px;padding:8px 0">📖 Ver calendarização (lista de módulos por curso) — só pra consulta</summary>
     <div style="padding:8px 0 0">
-      <div style="font-size:12px;font-weight:600;margin-bottom:2px">Lista 1 — Presencial</div>
-      <div style="font-size:11px;color:var(--mu);margin-bottom:4px">Serve para: Técnico em Administração, Técnico em RH, Jovem Aprendiz Assistente Administrativo</div>
-      ${cronRenderTabelaCalendarizacao(CRON_CALENDARIZACAO_PADRAO_CSV)}
-      <div style="font-size:12px;font-weight:600;margin:14px 0 2px">Lista 2 — Híbrido</div>
-      <div style="font-size:11px;color:var(--mu);margin-bottom:4px">Serve para: Assistente de Gestão de Dados - Economia 4.0 · vigente a partir de 05/10/2026</div>
-      ${cronResumoCalendarizacaoHibrido()}
-      ${cronRenderTabelaCalendarizacao(CRON_CALENDARIZACAO_HIBRIDO_CSV)}
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">
+        ${Object.keys(CRON_CURSOS).map(k=>`<button onclick="cronCursoVer='${k}';cronListaAberta=true;renderCronogramas()" style="font-size:11px;font-weight:${k===cursoVer?'700':'600'};background:${k===cursoVer?'var(--blue)':'#f4f4f8'};color:${k===cursoVer?'#fff':'var(--tx)'};border:none;border-radius:5px;padding:5px 12px;cursor:pointer;font-family:'Montserrat',sans-serif">${CRON_CURSOS[k].nome}</button>`).join('')}
+      </div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:2px">${curV.nome} — ${curV.modalidade==='hibrido'?'Híbrido':'Presencial'}</div>
+      ${curV.aguardando
+        ?`<div style="font-size:11px;color:#92400e;background:#fff7ed;border:1px solid #fdba74;border-radius:6px;padding:6px 10px;margin:4px 0">⚠ Este curso ainda não tem lista própria no Aleapyo — está mostrando a lista anterior (genérica, IDs pré-2.0). Quando a aba "Curso - ${curV.nome}" for carregada, ela substitui esta.</div>`
+        :`<div style="font-size:11px;color:var(--mu);margin-bottom:4px">Lista própria do curso · ${curV.fonte}</div>`}
+      ${curV.modalidade==='hibrido'?cronResumoCalendarizacaoHibrido():''}
+      ${cronRenderTabelaCalendarizacao(curV.csv)}
     </div>
   </details>`;
 
   h+=`<div class="pl-card" style="margin-bottom:16px;background:#f4f4f8">
     <div style="font-weight:700;font-size:13px;margin-bottom:4px">Turma entrando numa sala já em andamento?</div>
     <div style="font-size:11px;color:var(--mu);margin-bottom:8px">Se a sala já tem turma real rodando (ex: AM13 continuando a AM12), o cronograma é decidido à mão numa planilha (o "sincronizado"), não recalculado do zero. Suba essa planilha pronta aqui (.xlsx do Sheets ou .csv) — o Aleapyo só resolve o ID de cada módulo pelo nome e gera o CSV do backoffice, sem inventar sequência.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <label style="font-size:11px;font-weight:600">Curso:</label>
+      <select onchange="cronEscolherCursoImport(this.value)" style="font-size:11px">
+        <option value="">Escolha o curso…</option>
+        ${cronOpcoesCurso(cronImportCurso)}
+      </select>
+      ${cronImportCurso?'':'<span style="font-size:11px;color:#92400e">Obrigatório — o curso define a lista de módulos usada pra achar os IDs.</span>'}
+    </div>
     <input type="file" accept=".csv,.xlsx,.xls" onchange="cronCarregarSincronizado(this)"/>
     ${cronImportado?`
-      <div style="font-size:11px;color:#0a7a60;margin-top:8px">✓ ${cronImportado.nomeArquivo} — ${cronImportado.linhas.length} linhas</div>
+      <div style="font-size:11px;color:#0a7a60;margin-top:8px">✓ ${cronImportado.nomeArquivo} — ${cronImportado.linhas.length} linhas${cronImportCurso?` · IDs pela lista de ${CRON_CURSOS[cronImportCurso].nome}`:''}</div>
       ${cronImportado.naoResolvidos.length?`<div style="font-size:11px;color:#92400e;margin-top:4px">⚠ ${cronImportado.naoResolvidos.length} módulo(s) sem ID reconhecido (falta na calendarização ou nome diferente): ${cronImportado.naoResolvidos.join(', ')}</div>`:''}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
         ${Object.keys(cronImportado.turmaIds).map(nome=>{
@@ -3375,9 +3522,9 @@ function renderCronogramas(){
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <input type="text" value="${t.nome}" placeholder="Nome da turma (AM12)" onchange="cronAtualizarTurma('${t.id}','nome',this.value)" style="width:140px"/>
         <input type="text" value="${t.turma_id}" placeholder="ID no Directus (opcional)" title="Só existe de verdade no momento da importação — pode deixar em branco e preencher depois" onchange="cronAtualizarTurma('${t.id}','turma_id',this.value)" style="width:170px"/>
-        <select onchange="cronAtualizarTurma('${t.id}','modalidade',this.value)" style="font-size:11px">
-          <option value="presencial" ${t.modalidade==='presencial'?'selected':''}>Presencial (Técnico ADM/RH, Assistente Administrativo)</option>
-          <option value="hibrido" ${t.modalidade==='hibrido'?'selected':''}>Híbrido (Gestão de Dados)</option>
+        <select onchange="cronAtualizarCurso('${t.id}',this.value)" title="O curso define a lista de módulos usada no cronograma" style="font-size:11px;${cronCursoDe(t)?'':'border:1.5px solid #f59e0b;background:#fffbeb'}">
+          <option value="">Escolha o curso…</option>
+          ${cronOpcoesCurso(cronCursoDe(t))}
         </select>
         <button onclick="cronRemoverTurma('${t.id}')" style="font-size:10px;color:#dc2626;background:#fef2f2;border:1px solid #fca5a5;border-radius:5px;padding:2px 8px;cursor:pointer;font-family:'Montserrat',sans-serif">✕</button>
       </div>
@@ -3399,7 +3546,8 @@ function renderCronogramas(){
     if(semConteudo.length){
       h+=`<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:6px;padding:8px 12px;font-size:11px;color:#92400e;margin-bottom:10px">⚠ ${semConteudo.length} linha(s) sem conteúdo definido na calendarização (a partir de ${cronFormatData(semConteudo[0].dataInicio)}) — confira manualmente.</div>`;
     }
-    h+=`<div style="margin-bottom:10px">
+    h+=`${r.cursos&&r.cursos.length?`<div style="font-size:11px;color:var(--mu);margin-bottom:8px">Gerado com a lista de módulos de: <b>${r.cursos.join(' · ')}</b></div>`:''}
+    <div style="margin-bottom:10px">
       <button onclick="cronBaixarSincronizado()" style="font-size:11px;background:#e8fff9;color:#0a7a60;border:1px solid #35dcb255;border-radius:5px;padding:5px 10px;cursor:pointer;font-family:'Montserrat',sans-serif">⬇ CSV sincronizado (PLs)</button>
     </div>
     <div style="max-height:320px;overflow:auto;border:1px solid var(--br);border-radius:6px;margin-bottom:14px">
