@@ -27,16 +27,6 @@
           "pl": "Novo(a) PL 2"
         },
         {
-          "id": "emp1795791032860",
-          "nome": "Disney",
-          "jovens": 24,
-          "status": "Em aberto",
-          "turma": null,
-          "dia": null,
-          "sala": null,
-          "unidade": null
-        },
-        {
           "id": "emp1795791047251",
           "nome": "Oliver",
           "jovens": 3,
