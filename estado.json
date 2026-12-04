@@ -158,7 +158,7 @@
           "nome": "Disney",
           "jovens": 35,
           "status": "Confirmado",
-          "turma": "EM13",
+          "turma": "EM14",
           "dia": "sexta",
           "sala": "Sala 2",
           "unidade": "Polo Liberdade",
@@ -169,7 +169,7 @@
           "nome": "Grupo Boticário",
           "jovens": 9,
           "status": "Confirmado",
-          "turma": "EM14",
+          "turma": "EM13",
           "dia": "sexta",
           "sala": "Sala 1",
           "unidade": "Polo Liberdade",
@@ -270,11 +270,11 @@
           "nome": "Disney",
           "jovens": 1,
           "status": "Em aberto",
-          "turma": null,
-          "dia": null,
-          "sala": null,
-          "unidade": null,
-          "pl": null
+          "turma": "EM15",
+          "dia": "sexta",
+          "sala": "Sala 1",
+          "unidade": "Polo Liberdade",
+          "pl": "Novo(a) PL 2"
         }
       ]
     },
@@ -610,8 +610,8 @@
       "pl": "Marialice",
       "entrada": "2026-12-07"
     },
-    "EM13": {
-      "nome": "EM13",
+    "EM14": {
+      "nome": "EM14",
       "dia": "sexta",
       "sala": "Sala 2",
       "unidade": "Polo Liberdade",
@@ -619,14 +619,23 @@
       "pl": "Novo(a) PL",
       "entrada": "2027-01-11"
     },
-    "EM14": {
-      "nome": "EM14",
+    "EM13": {
+      "nome": "EM13",
       "dia": "sexta",
       "sala": "Sala 1",
       "unidade": "Polo Liberdade",
       "modalidade": "presencial",
       "pl": "Novo(a) PL 2",
       "entrada": "2027-01-11"
+    },
+    "EM15": {
+      "nome": "EM15",
+      "dia": "sexta",
+      "sala": "Sala 1",
+      "unidade": "Polo Liberdade",
+      "modalidade": "presencial",
+      "pl": "Novo(a) PL 2",
+      "entrada": "2027-01-25"
     }
   },
   "decisoesSalas": {
