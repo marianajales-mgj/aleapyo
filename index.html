@@ -3152,19 +3152,16 @@ const CRON_CHAMPION_POR_MODULO={
   4:10,50:7,49:6,15:27,31:6,48:23,20:5,38:28,41:3,8:10,5:9,16:7,39:19,40:30,32:5,30:11,10:20,2:1,
   7:24,12:8,26:22,34:7,44:31,19:25,21:15,42:21,33:4,1:29,45:7,9:39,22:38,25:38,13:38,58:39,63:26
 };
+// Fora do import do back-office: as 3 aulas da imersão (338 Integração e Pertencimento, 339 Autoconhecimento e
+// Responsabilidade Coletiva, 340 Consolidação e Transição) — o back-office não recebe essas linhas.
+const CRON_BACKOFFICE_IDS_EXCLUIDOS=new Set(['338','339','340']);
 function cronCalcularLinhasBackoffice(linhas,turmaNome,turmaId){
   const rowsPorId={};
-  const semId=[];
   linhas.forEach(l=>{
     if(!l.turmasPresentes.includes(turmaNome))return;
-    if(!l.id||l.id==='-'){
-      // Atividade sem ID (Semana de Atividades, Atividade prática, Apresentação Final...): entra com
-      // modulo_id em branco, sem deduplicar — o Directus precisa saber que a semana existe pra não
-      // ficar gap; o ID é preenchido depois, quando for criado lá. Feriado/recesso (sem tema) e
-      // placeholders "A DEFINIR" não entram.
-      if(l.tema&&!/sem conteúdo/i.test(l.tipo))semId.push({modulo_id:'',turma_id:turmaId,dataInicio:l.dataInicio,dataFim:l.dataFim,championId:'',referencia:l.tema});
-      return;
-    }
+    // Sem ID (Semana de Atividades, Atividade prática, Apresentação Final, feriado, recesso...) ou ID excluído
+    // (338/339/340): não entra. Linha com modulo_id em branco não é gerada.
+    if(!l.id||l.id==='-'||CRON_BACKOFFICE_IDS_EXCLUIDOS.has(String(l.id)))return;
     if(!rowsPorId[l.id])rowsPorId[l.id]={modulo_id:l.id,turma_id:turmaId,dataInicio:l.dataInicio,dataFim:l.dataFim,championId:CRON_CHAMPION_POR_MODULO[l.id]||'',referencia:''};
     else{
       const r=rowsPorId[l.id];
@@ -3172,7 +3169,7 @@ function cronCalcularLinhasBackoffice(linhas,turmaNome,turmaId){
       if(l.dataFim>r.dataFim)r.dataFim=l.dataFim;
     }
   });
-  return [...Object.values(rowsPorId),...semId].sort((a,b)=>a.dataInicio-b.dataInicio);
+  return Object.values(rowsPorId).sort((a,b)=>a.dataInicio-b.dataInicio);
 }
 function cronGerarCSVBackoffice(linhas,turmaNome,turmaId){
   const linhasFinal=cronCalcularLinhasBackoffice(linhas,turmaNome,turmaId);
