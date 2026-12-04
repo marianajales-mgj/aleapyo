@@ -262,6 +262,22 @@
       ]
     },
     {
+      "id": "e1796344523304",
+      "data": "2027-01-25",
+      "empresas": [
+        {
+          "id": "emp1796344523304ig5e8hgoej",
+          "nome": "Empresa",
+          "jovens": 1,
+          "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null
+        }
+      ]
+    },
+    {
       "id": "e1793294509595",
       "data": "2027-01-26",
       "empresas": [
