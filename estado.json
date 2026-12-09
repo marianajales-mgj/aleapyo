@@ -49,16 +49,6 @@
           "pl": "Novo(a) PL 2"
         },
         {
-          "id": "emp1795791085935",
-          "nome": "Vivo",
-          "jovens": 1,
-          "status": "Em aberto",
-          "turma": null,
-          "dia": null,
-          "sala": null,
-          "unidade": null
-        },
-        {
           "id": "emp1796212560966",
           "nome": "Sumup",
           "jovens": 1,
