@@ -4372,8 +4372,9 @@ async function analisarCenariosMT(){
     const diaAtual = turmaAtualInfo.dia_de_curso;
     const capAtual = capacidadeTurmaMT(nomeAtual);
     const nomeCompleto = (j.user && j.user[0]) ? `${j.user[0].first_name||''} ${j.user[0].last_name||''}`.trim() : (j.Name || null);
+    const contratoTxt = ` · contrato ${j['Início de contrato']?_mtFmtData(_mtSoData(j['Início de contrato'])):'—'} a ${j['Fim de contrato']?_mtFmtData(_mtSoData(j['Fim de contrato'])):'—'}`;
     if(capAtual.semSalaFisica){
-      el.innerHTML = `<div style="margin-bottom:12px"><b>${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu)">matrícula ${j.id}</div></div><div class="alerta">Essa jovem está no Ecossistema Plus — mudança de turma não se aplica a turmas do Ecossistema Plus.</div>`;
+      el.innerHTML = `<div style="margin-bottom:12px"><b>${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu)">matrícula ${j.id}${contratoTxt}</div></div><div class="alerta">Essa jovem está no Ecossistema Plus — mudança de turma não se aplica a turmas do Ecossistema Plus.</div>`;
       return;
     }
     const unidadeAtual = capAtual.unidade;
@@ -4430,7 +4431,7 @@ async function analisarCenariosMT(){
       const motivoSheets = sheetsJovemIniciados.length
         ? `o jovem já tem módulo de Google Sheets/Excel iniciado ou concluído (${sheetsJovemIniciados.map(m=>nomeModuloMT(m.Modulos_id)+' — '+m.status).join('; ')})`
         : `a turma atual (${nomeAtual}) já começou módulos técnicos em ${_mtFmtData(inicioSheetsJovem)} (${nomeModuloMT(moduloTecnicoJovem)})`;
-      el.innerHTML = `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div><div class="alerta err"><b>Não é possível trocar de turma:</b> ${motivoSheets}. Depois que o jovem começa os módulos técnicos (Google Sheets/Excel, raciocínio analítico, estatística), não faz sentido mudar de turma.</div>${_mtCaixaMensagemCS('origem')}`;
+      el.innerHTML = `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id}${contratoTxt} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div><div class="alerta err"><b>Não é possível trocar de turma:</b> ${motivoSheets}. Depois que o jovem começa os módulos técnicos (Google Sheets/Excel, raciocínio analítico, estatística), não faz sentido mudar de turma.</div>${_mtCaixaMensagemCS('origem')}`;
       return;
     }
 
@@ -4578,7 +4579,7 @@ async function analisarCenariosMT(){
     const motivosTodos = excluidas.map(e=>e.motivo||'');
     const tipoMsg = motivosTodos.some(m=>/^Repetiria|já começou módulos técnicos|Não há aula/.test(m)) ? 'destino' : 'geral';
     let h = '';
-    h += `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · início ${_mtFmtData(turmaAtualInfo.data_de_inicio)} · término ${_mtFmtData(turmaAtualInfo.data_de_termino)} · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div>`;
+    h += `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id}${contratoTxt} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · início ${_mtFmtData(turmaAtualInfo.data_de_inicio)} · término ${_mtFmtData(turmaAtualInfo.data_de_termino)} · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div>`;
 
     const pontoVirada = inicioSheetsJovem ? `<div style="background:#fff7ed;border:1px solid #fdba7455;border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px">⏳ <b>Ponto de virada:</b> ${_mtFmtData(inicioSheetsJovem)}. Nessa data a turma atual (${nomeAtual}) começa <b>${nomeModuloMT(moduloTecnicoJovem)}</b>, o primeiro módulo técnico do jovem. A troca só é possível <b>antes</b> disso; a partir daí, não.</div>` : '';
     h += `<div style="font-size:11px;color:var(--mu);margin-bottom:10px">Regras aplicadas: mesma unidade · mesma modalidade (${rotuloModalidade(modalidadeAtual)}) · mesmo arco (${arcoIdAtual!=null?nomeArco(arcoIdAtual):'jovem sem arco — não validado'}) · mesma entidade (${entidadeAtual||'não cadastrada'}) · nem o jovem nem a turma destino podem ter começado módulos técnicos (Google Sheets/Excel, raciocínio analítico, estatística) · o jovem não pode repetir módulo que já viu.</div>`;
