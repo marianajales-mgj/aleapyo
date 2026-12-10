@@ -4391,26 +4391,52 @@ function _mtCmpRender(){
   h += `<table style="border-collapse:collapse;font-size:12px;margin-bottom:6px"><tr style="text-align:left;color:var(--mu)"><th style="padding:3px 8px">Data de entrada</th><th style="padding:3px 8px">Repetições</th><th style="padding:3px 8px">A repor</th><th style="padding:3px 8px">Antes do ponto de virada?</th></tr>`;
   c.cands.slice(0,10).forEach(x=>{ const a=_mtCmpAvaliar(x); h += `<tr style="border-top:1px solid var(--br)"><td style="padding:3px 8px">${_mtFmtData(x)}</td><td style="padding:3px 8px">${a.rep}</td><td style="padding:3px 8px">${a.per}</td><td style="padding:3px 8px">${pv?(x<pv?'sim':'<b>não</b>'):'—'}</td></tr>`; });
   h += '</table>';
-  const keys = Array.from(new Set([...Object.keys(c.cronoOrigem), ...Object.keys(ds)].map(m=>_mtKey(Number(m))))).filter(k=>_mtCmpIds(k).some(c.inCurriculo));
-  const dataOrd = (k)=>{ const ids=_mtCmpIds(k); const a=_mtCmpData(c.cronoOrigem,ids), b=_mtCmpData(ds,ids); const x=a||b; return x?x.getTime():9e15; };
-  keys.sort((x,y)=>dataOrd(x)-dataOrd(y)||x-y);
+  // Duas linhas do tempo lado a lado, alinhadas por semana: esquerda = turma atual do jovem, direita = turma destino.
   const tecSet = new Set(MT_TECNICOS.map(_mtKey));
-  const nomeK = (k)=>{ const n=Object.keys(MT_PAR_1A1).find(x=>MT_PAR_1A1[x]==k); return nomeModuloMT(n!==undefined?Number(n):k); };
+  const nomeK = (k)=>{ const ids=[...Object.keys(MT_PAR_1A1).filter(x=>MT_PAR_1A1[x]==k).map(Number), k]; const ok=ids.find(m=>NOMES_MODULO_MT_LIVE[m]||MODULO_TEMA_MT[m]); return nomeModuloMT(ok!==undefined?ok:ids[0]); };
   const statK = (k)=>{ const s=_mtCmpIds(k).map(m=>c.statusPorModulo[m]).filter(Boolean); return s.includes('concluido')||s.includes('concluido_com_atraso')?'concluído':(s.includes('atrasado')?'atrasado':(s.includes('ativo')?'ativo':'não iniciado')); };
-  h += `<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:var(--mu)"><th style="padding:4px">Módulo</th><th style="padding:4px">Situação do jovem</th><th style="padding:4px">Turma atual — ${c.nomeAtual}</th><th style="padding:4px">${nomeDest}</th><th style="padding:4px">Leitura</th></tr>`;
-  keys.forEach(k=>{
-    const ids=_mtCmpIds(k); const a=_mtCmpData(c.cronoOrigem,ids), b=_mtCmpData(ds,ids);
-    const feito = ids.some(m=>c.statusPorModulo[m]==='concluido'||c.statusPorModulo[m]==='concluido_com_atraso');
-    const seen = ids.some(c.saberaMT) || (a && a>c.hoje && a<E);
-    let leit='', bg='';
-    if(b && b>=E && seen){ leit='🔴 Repetiria — o jovem já fez e a turma destino dá em '+_mtFmtData(b); bg='#fee2e2'; }
-    else if(b && b<E && !seen){ leit='🟡 A turma destino já deu antes da entrada — repor no final'; bg='#fef3c7'; }
-    else if(b && b>=E && !seen && _mtCmpEmCurso(ids)){ leit='🟠 Em andamento hoje na turma atual — a turma destino dá em '+_mtFmtData(b)+': repetiria quando o jovem concluir'; bg='#ffedd5'; }
-    else if(a && !b) leit='só na turma atual'; else if(!a && b) leit='só na turma destino';
-    const tec = tecSet.has(k) || ids.some(m=>tecSet.has(m));
-    if(!bg && tec) bg='#eef2ff';
-    h += `<tr style="border-top:1px solid var(--br);background:${bg||'transparent'}"><td style="padding:4px">${nomeK(k)}${tec?' <span style="font-size:10px;background:#c7d2fe;border-radius:4px;padding:1px 5px">técnico</span>':''}</td><td style="padding:4px;${feito?'color:#047857;font-weight:600':''}">${statK(k)}${(a&&a>c.hoje&&a<E&&!feito)?' (fará na turma atual antes de sair)':''}</td><td style="padding:4px">${a?_mtFmtData(a):'—'}</td><td style="padding:4px">${b?_mtFmtData(b):'—'}</td><td style="padding:4px">${leit}</td></tr>`;
+  const montar = (crono)=>{ const mp={}; Object.keys(crono).forEach(id=>{ const k=_mtKey(Number(id)); const ids=_mtCmpIds(k); if(!ids.some(c.inCurriculo)) return; const i=_mtSoData(crono[id].inicio); if(!i) return; if(!mp[k]||i<mp[k].data) mp[k]={k, data:i, nome:nomeK(k)}; }); return Object.values(mp).sort((x,y)=>x.data-y.data||String(x.nome).localeCompare(String(y.nome),'pt')); };
+  const listaO = montar(c.cronoOrigem), listaD = montar(ds);
+  const semana = (d)=>{ const t=new Date(d.getTime()); t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7)); return t.getTime(); };
+  const buckets = {};
+  listaO.forEach(x=>{ (buckets[semana(x.data)]=buckets[semana(x.data)]||{o:[],d:[]}).o.push(x); });
+  listaD.forEach(x=>{ (buckets[semana(x.data)]=buckets[semana(x.data)]||{o:[],d:[]}).d.push(x); });
+  const marcadores = [{w:semana(c.hoje), txt:'Hoje — '+_mtFmtData(c.hoje), cor:'#e5e7eb', fg:'#111827'}, {w:semana(E), txt:'▶ Entrada simulada na turma destino — '+_mtFmtData(E), cor:'#dbeafe', fg:'#1e3a8a'}];
+  if(pv) marcadores.push({w:semana(pv), txt:'⛔ Ponto de virada — '+_mtFmtData(pv)+': a turma atual começa '+nomeModuloMT(c.moduloTecnicoJovem), cor:'#fee2e2', fg:'#991b1b'});
+  marcadores.sort((x,y)=>x.w-y.w);
+  const linhaMarcador = (m)=>`<tr><td colspan="6" style="padding:4px 8px;background:${m.cor};color:${m.fg};font-weight:600;font-size:12px">${m.txt}</td></tr>`;
+  const tagTec = ' <span style="font-size:10px;background:#c7d2fe;border-radius:4px;padding:1px 5px">técnico</span>';
+  const analisar = (xd, xo)=>{
+    if(xd){
+      const ids=_mtCmpIds(xd.k); const a=_mtCmpData(c.cronoOrigem,ids); const b=xd.data;
+      const concl = ids.some(m=>c.statusPorModulo[m]==='concluido'||c.statusPorModulo[m]==='concluido_com_atraso');
+      const seen = ids.some(c.saberaMT) || (a && a>c.hoje && a<E);
+      const nm = `<b>${xd.nome}</b> (turma destino) — `;
+      if(b>=E && seen) return {t:`${nm}🔴 Repetiria: o jovem ${concl?'já concluiu':'fará na turma atual em '+_mtFmtData(a)} e a turma destino dá em ${_mtFmtData(b)}`, bg:'#fee2e2'};
+      if(b>=E && _mtCmpEmCurso(ids)) return {t:`${nm}🟠 Em andamento hoje na turma atual; a turma destino só dá em ${_mtFmtData(b)}, então repetiria quando o jovem concluir`, bg:'#ffedd5'};
+      if(b<E && !seen) return {t:`${nm}🟡 A turma destino já deu esse módulo em ${_mtFmtData(b)}, antes da entrada, e o jovem ainda não fez: precisa repor no final`, bg:'#fef3c7'};
+      if(b<E && seen) return {t:`${nm}✔ A turma destino deu em ${_mtFmtData(b)}, antes da entrada, e o jovem já fez: nada a repor`, bg:''};
+      if(tecSet.has(xd.k)) return {t:`${nm}✔ Módulo técnico novo para o jovem, depois da entrada`, bg:'#eef2ff'};
+      return {t:`${nm}✔ Módulo novo para o jovem`, bg:''};
+    }
+    if(xo && tecSet.has(xo.k)) return {t:`<b>${xo.nome}</b> (turma atual) — técnico: o jovem não pode ter começado antes da troca`, bg:'#eef2ff'};
+    return {t:'', bg:''};
+  };
+  h += `<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:var(--mu)"><th style="padding:4px">Módulo — turma atual (${c.nomeAtual})</th><th style="padding:4px">Data</th><th style="padding:4px;border-left:2px solid var(--br)">Módulo — turma destino (${nomeDest})</th><th style="padding:4px">Data</th><th style="padding:4px;border-left:2px solid var(--br)">Análise</th><th style="padding:4px;border-left:2px solid var(--br)">Status do jovem</th></tr>`;
+  const semanasOrd = Object.keys(buckets).map(Number).sort((x,y)=>x-y);
+  let pend = marcadores.slice();
+  semanasOrd.forEach(w=>{
+    while(pend.length && pend[0].w<=w){ h += linhaMarcador(pend.shift()); }
+    const bk = buckets[w]; const n = Math.max(bk.o.length, bk.d.length);
+    for(let i=0;i<n;i++){
+      const xo=bk.o[i], xd=bk.d[i]; const an=analisar(xd,xo);
+      const stO = xo?statK(xo.k):'', stD = xd?statK(xd.k):'';
+      const stTxt = (xo&&xd&&xo.k!==xd.k) ? `${xo.nome}: ${stO}<br>${xd.nome}: ${stD}` : (xo?stO:stD);
+      const feito = stTxt==='concluído';
+      h += `<tr style="border-top:1px solid var(--br);background:${an.bg||'transparent'}"><td style="padding:4px">${xo?xo.nome+(tecSet.has(xo.k)?tagTec:''):''}</td><td style="padding:4px;white-space:nowrap">${xo?_mtFmtData(xo.data):''}</td><td style="padding:4px;border-left:2px solid var(--br)">${xd?xd.nome+(tecSet.has(xd.k)?tagTec:''):''}</td><td style="padding:4px;white-space:nowrap">${xd?_mtFmtData(xd.data):''}</td><td style="padding:4px;border-left:2px solid var(--br)">${an.t}</td><td style="padding:4px;border-left:2px solid var(--br);${feito?'color:#047857;font-weight:600':''}">${stTxt}</td></tr>`;
+    }
   });
+  pend.forEach(m=>{ h += linhaMarcador(m); });
   h += '</table>';
   body.innerHTML = h;
 }
@@ -4463,7 +4489,8 @@ async function analisarCenariosMT(){
     matriculas.forEach(m=>{ statusPorModulo[m.Modulos_id] = m.status; });
     const jaVistoMT = (m) => statusPorModulo[m]==='concluido' || statusPorModulo[m]==='concluido_com_atraso';
     const curriculoJovem = new Set(matriculas.map(m=>m.Modulos_id));
-    const inCurriculo = (m)=> curriculoJovem.has(m) || (MT_EQUIV_ALT[m]||[]).some(a=>curriculoJovem.has(a)) || (MT_EQUIV_PARTES[m]||[]).some(a=>curriculoJovem.has(a));
+    const MT_IMERSAO_IDS = [338,339,340]; // atividades da imersão: não contam como módulo na análise de troca
+    const inCurriculo = (m)=> !MT_IMERSAO_IDS.includes(Number(m)) && (curriculoJovem.has(m) || (MT_EQUIV_ALT[m]||[]).some(a=>curriculoJovem.has(a)) || (MT_EQUIV_PARTES[m]||[]).some(a=>curriculoJovem.has(a)));
     const vistoEq = (m)=> jaVistoMT(m) || (MT_EQUIV_ALT[m]||[]).some(a=>jaVistoMT(a)) || (!!MT_EQUIV_PARTES[m] && MT_EQUIV_PARTES[m].every(a=>jaVistoMT(a)));
     await _mtCarregarNomesModulos(Array.from(curriculoJovem));
 
