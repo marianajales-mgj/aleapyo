@@ -4130,8 +4130,71 @@ let _mtCronoOrigemAtual = {}; let _mtCronoDestinoPorTurma = {}; let _mtCurriculo
 
 const MT_GRUPO_FERRAMENTAS_MS = [326,330,332,335,336];
 const MT_GRUPO_FERRAMENTAS_GOOGLE = [327,329,331,333,334];
-const MT_GRUPO_ESTATISTICA = [50,34,312,314,316,317,313,315,318,325,8];
+const MT_GRUPO_ESTATISTICA = [50,34,312,314,316,317,313,315,318,325,8,405,406,412,408,409,410,414,415,416,417];
 const MT_MODULO_PROJETO_FINAL = 319;
+// Google Sheets / Excel (Partes 1 a 4): se a jovem já começou/fez, ou a turma destino já começou, não faz sentido trocar.
+const MT_SHEETS_EXCEL = [329,330,331,332,333,334,335,336];
+// Módulos técnicos: depois que a jovem começa qualquer um deles (na turma atual), a troca não é mais permitida.
+// Lista conferida com a Mariana (12/2026): os módulos marcados como "Técnico" no cronograma (IDs 2.0 e antigos).
+const MT_TECNICOS = [...MT_SHEETS_EXCEL, 408,409,410,34, 414,415,416,417,8, 319,320,321,322,323, 404,38, 405,406,412,50, 312,314,316,317, 313,315];
+// Equivalência entre IDs antigos e IDs 2.0 (a matrícula do jovem mistura os dois). 1:1 vale nos dois sentidos;
+// nos módulos que foram divididos (34, 8, 50), o ID novo conta como visto se o antigo foi visto, e o antigo só se todas as partes novas foram.
+const MT_EQUIV_ALT = {54:[407],407:[54],98:[345],345:[98],326:[403],403:[326],327:[402],402:[327],38:[404],404:[38],101:[418],418:[101],328:[346],346:[328],408:[34],409:[34],410:[34],414:[8],415:[8],416:[8],417:[8],405:[50],406:[50],412:[50]};
+const MT_EQUIV_PARTES = {34:[408,409,410],8:[414,415,416,417],50:[405,406,412]};
+// Google e Microsoft do mesmo curso são o mesmo arco para troca de turma (ex.: Assistente Administrativo Google 25 = Microsoft 26).
+const MT_ARCO_FAMILIA = {26:25,22:21,24:23,28:27};
+const _mtFamiliaArco = (id)=> { id=Number(id); return MT_ARCO_FAMILIA[id]!==undefined ? MT_ARCO_FAMILIA[id] : id; };
+// Entidade do jovem: só troca dentro da mesma razão social (Instituto Leapy × Leapy).
+const MT_ENTIDADES_INSTITUTO = [3240,3241,3335];
+const MT_ENTIDADES_LEAPY = [2771,3239,3244]; // confirmado pela Mariana
+const _mtGrupoEntidade = (id)=> id==null ? null : (MT_ENTIDADES_INSTITUTO.includes(Number(id)) ? 'Instituto Leapy' : (MT_ENTIDADES_LEAPY.includes(Number(id)) ? 'Leapy' : 'outra ('+id+')'));
+// Mensagem genérica e sutil para CS/empresa quando a troca não é viável (sem nome do jovem, sem detalhe de cronograma).
+function _mtMensagemCS(tipo){
+  const abre = 'Olá! Analisamos com cuidado a possibilidade de troca de turma do jovem aprendiz e, neste momento, não conseguimos viabilizá-la.';
+  const fecha = 'Por isso, a orientação é manter o jovem na turma atual. Ficamos à disposição para conversar e avaliar novas possibilidades mais adiante.';
+  const corpo = {
+    origem: 'A turma atual do jovem está com o cronograma bastante à frente das turmas disponíveis, e a troca prejudicaria a continuidade da trilha de aprendizagem.',
+    destino: 'As turmas disponíveis estão em um ponto diferente do cronograma, e a troca faria o jovem rever conteúdos já cursados ou perder etapas importantes, o que prejudicaria a experiência de ensino.',
+    geral: 'Não há, no momento, uma turma compatível com o dia solicitado que preserve a qualidade da experiência de ensino do jovem.'
+  }[tipo] || '';
+  return `${abre} ${corpo} ${fecha}`;
+}
+function _mtCaixaMensagemCS(tipo){
+  const txt = _mtMensagemCS(tipo);
+  return `<div style="margin-top:14px;border:1px solid var(--br);border-radius:var(--r);padding:12px 14px"><div style="font-size:12px;font-weight:600;color:var(--mu);margin-bottom:6px">✉ Mensagem sugerida para o CS / a empresa (sem detalhes internos)</div><textarea id="mt-msg-cs" readonly style="width:100%;min-height:96px;font-size:13px;border:1px solid var(--br);border-radius:6px;padding:8px;box-sizing:border-box">${txt}</textarea><button onclick="navigator.clipboard.writeText(document.getElementById('mt-msg-cs').value);this.textContent='Copiado ✓'" style="margin-top:6px;background:none;border:1px solid var(--br);border-radius:var(--rs);padding:4px 10px;font-size:11px;cursor:pointer;color:var(--blue)">Copiar mensagem</button></div>`;
+}
+const MT_DOW = {segunda_feira:1,terca_feira:2,quarta_feira:3,quinta_feira:4,sexta_feira:5};
+let _mtArcosPorTurmaCache = null; let _mtNomesArcosCache = null; let _mtEntidadesPorTurma = {};
+// Arcos presentes em cada turma (a turma não tem arco próprio no backoffice: vem dos jovens em andamento dela).
+async function _mtArcosPorTurma(){
+  if(_mtArcosPorTurmaCache) return _mtArcosPorTurmaCache;
+  const TOKEN = await obterTokenDirectus();
+  const params = new URLSearchParams();
+  params.set('filter[Status_formacao][_eq]','em_andamento');
+  params.set('aggregate[count]','id');
+  params.set('groupBy','turma_id,arco_id,entidade_id');
+  params.set('limit','-1');
+  const r = await fetch(`${DIRECTUS_URL}/items/user_apprenticeship_data?${params.toString()}`, {headers:{Authorization:`Bearer ${TOKEN}`}});
+  if(!r.ok) throw new Error('HTTP '+r.status+' ao buscar arcos das turmas');
+  const mapa = {};
+  _mtEntidadesPorTurma = {};
+  ((await r.json()).data||[]).forEach(x=>{
+    if(x.turma_id==null) return;
+    if(x.arco_id!=null) (mapa[x.turma_id]=mapa[x.turma_id]||new Set()).add(Number(x.arco_id));
+    if(x.entidade_id!=null) (_mtEntidadesPorTurma[x.turma_id]=_mtEntidadesPorTurma[x.turma_id]||new Set()).add(_mtGrupoEntidade(x.entidade_id));
+  });
+  _mtArcosPorTurmaCache = mapa;
+  return mapa;
+}
+async function _mtNomesArcos(){
+  if(_mtNomesArcosCache) return _mtNomesArcosCache;
+  const TOKEN = await obterTokenDirectus();
+  const r = await fetch(`${DIRECTUS_URL}/items/Arcos?fields=id,Nome&limit=-1`, {headers:{Authorization:`Bearer ${TOKEN}`}});
+  const mapa = {};
+  if(r.ok) ((await r.json()).data||[]).forEach(a=>{ mapa[a.id]=a.Nome; });
+  _mtNomesArcosCache = mapa;
+  return mapa;
+}
 
 function _mtSoData(d){ if(!d) return null; const s=(d instanceof Date)?d.toISOString():d; return new Date(s.slice(0,10)+'T00:00:00.000Z'); }
 function _mtFmtData(d){ if(!d) return ''; const dt=(d instanceof Date)?d:new Date(d); return String(dt.getUTCDate()).padStart(2,'0')+'/'+String(dt.getUTCMonth()+1).padStart(2,'0')+'/'+dt.getUTCFullYear(); }
@@ -4159,7 +4222,7 @@ async function buscarJovemMT(){
   if(!TOKEN){ el.innerHTML = '<div class="alerta err">Sem token do backoffice.</div>'; return; }
   try{
     let lista = [];
-    const camposComuns = 'id,Name,turma_id,empresa_id.account.name,empresa_id.Empresa,cohort_entrada,Modulos,arco_id,Status_formacao,user.first_name,user.last_name,Início de contrato,Fim de contrato';
+    const camposComuns = 'id,Name,turma_id,empresa_id.account.name,empresa_id.Empresa,cohort_entrada,Modulos,arco_id,entidade_id,Status_formacao,user.first_name,user.last_name,Início de contrato,Fim de contrato';
     if(/^\d+$/.test(q)){
       const params = new URLSearchParams();
       params.set('filter[id][_eq]', q);
@@ -4199,7 +4262,7 @@ async function turmasAtivasMT(){
   params.set('filter[Status_new][_eq]','ativa');
   params.set('filter[Name][_starts_with]','Turma');
   params.set('filter[dia_de_curso][_nnull]','true');
-  params.set('fields','id,Name,dia_de_curso,data_de_inicio,data_de_termino');
+  params.set('fields','id,Name,dia_de_curso,data_de_inicio,data_de_termino,modalidade,modelo');
   params.set('limit','-1');
   const r = await fetch(`${DIRECTUS_URL}/items/Turmas?${params.toString()}`, {headers:{Authorization:`Bearer ${TOKEN}`}});
   if(!r.ok) throw new Error('HTTP '+r.status+' ao buscar turmas');
@@ -4321,6 +4384,8 @@ async function analisarCenariosMT(){
     matriculas.forEach(m=>{ statusPorModulo[m.Modulos_id] = m.status; });
     const jaVistoMT = (m) => statusPorModulo[m]==='concluido' || statusPorModulo[m]==='concluido_com_atraso';
     const curriculoJovem = new Set(matriculas.map(m=>m.Modulos_id));
+    const inCurriculo = (m)=> curriculoJovem.has(m) || (MT_EQUIV_ALT[m]||[]).some(a=>curriculoJovem.has(a)) || (MT_EQUIV_PARTES[m]||[]).some(a=>curriculoJovem.has(a));
+    const vistoEq = (m)=> jaVistoMT(m) || (MT_EQUIV_ALT[m]||[]).some(a=>jaVistoMT(a)) || (!!MT_EQUIV_PARTES[m] && MT_EQUIV_PARTES[m].every(a=>jaVistoMT(a)));
     await _mtCarregarNomesModulos(Array.from(curriculoJovem));
 
     const hoje = _mtSoData(new Date());
@@ -4337,6 +4402,18 @@ async function analisarCenariosMT(){
     _mtCronoDestinoPorTurma = {};
     _mtCurriculoJovemAtual = curriculoJovem;
 
+    // Regra: a jovem não pode ter começado/feito Google Sheets ou Excel (nem estar com eles em andamento na turma atual).
+    const sheetsJovemIniciados = matriculas.filter(m=>MT_SHEETS_EXCEL.includes(m.Modulos_id) && m.status && m.status!=='nao_iniciado');
+    let inicioSheetsJovem = null;
+    let moduloTecnicoJovem = null;
+    MT_TECNICOS.forEach(m=>{ if(!inCurriculo(m)) return; const i=cronoOrigem[m]&&_mtSoData(cronoOrigem[m].inicio); if(i && (!inicioSheetsJovem||i<inicioSheetsJovem)){ inicioSheetsJovem=i; moduloTecnicoJovem=m; } });
+    const arcosPorTurma = await _mtArcosPorTurma();
+    const nomesArcos = await _mtNomesArcos();
+    const nomeArco = (id)=> nomesArcos[id] || ('arco '+id);
+    const modalidadeAtual = turmaAtualInfo.modalidade || null;
+    const entidadeAtual = _mtGrupoEntidade(j.entidade_id);
+    const rotuloModalidade = (v)=> v==='hibrido'?'híbrido':(v==='ead'?'EaD':(v||'não cadastrada'));
+
     const catchUpPorGrupo = gruposTecnicos.map(grupo=>{
       const emAndamento = grupo.filter(m=>curriculoJovem.has(m) && !jaVistoMT(m) && (statusPorModulo[m]==='ativo' || (cronoOrigem[m] && _mtSoData(cronoOrigem[m].inicio) && _mtSoData(cronoOrigem[m].inicio)<=hoje)));
       if(!emAndamento.length) return {aplicavel:false, pendentes:[]};
@@ -4344,10 +4421,18 @@ async function analisarCenariosMT(){
       emAndamento.forEach(m=>{ const info=cronoOrigem[m]; const fim=_mtSoData(info&&info.fim); if(fim && (!maxFim||fim>maxFim)) maxFim=fim; });
       return {aplicavel:true, pendentes:emAndamento, dataCatchUp:maxFim};
     });
-    function saberaMT(m){ if(jaVistoMT(m)) return true; const gi=grupoDoModulo[m]; if(gi===undefined) return false; const cu=catchUpPorGrupo[gi]; return !!(cu && cu.aplicavel && cu.pendentes.includes(m)); }
+    function saberaMT(m){ if(vistoEq(m)) return true; const gi=grupoDoModulo[m]; if(gi===undefined) return false; const cu=catchUpPorGrupo[gi]; return !!(cu && cu.aplicavel && cu.pendentes.includes(m)); }
 
     let pisoUniversal = _mtSoData(addDU(new Date(hoje.getTime()+12*3600*1000), 3));
     catchUpPorGrupo.forEach(cu=>{ if(cu.aplicavel && cu.dataCatchUp){ const p=new Date(cu.dataCatchUp.getTime()+86400000); if(p>pisoUniversal) pisoUniversal=p; } });
+
+    if(sheetsJovemIniciados.length || (inicioSheetsJovem && inicioSheetsJovem<=pisoUniversal)){
+      const motivoSheets = sheetsJovemIniciados.length
+        ? `o jovem já tem módulo de Google Sheets/Excel iniciado ou concluído (${sheetsJovemIniciados.map(m=>nomeModuloMT(m.Modulos_id)+' — '+m.status).join('; ')})`
+        : `a turma atual (${nomeAtual}) já começou módulos técnicos em ${_mtFmtData(inicioSheetsJovem)} (${nomeModuloMT(moduloTecnicoJovem)})`;
+      el.innerHTML = `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div><div class="alerta err"><b>Não é possível trocar de turma:</b> ${motivoSheets}. Depois que o jovem começa os módulos técnicos (Google Sheets/Excel, raciocínio analítico, estatística), não faz sentido mudar de turma.</div>${_mtCaixaMensagemCS('origem')}`;
+      return;
+    }
 
     const status319 = statusPorModulo[MT_MODULO_PROJETO_FINAL];
     const jovemJaComecou319 = !!(status319 && status319!=='nao_iniciado');
@@ -4359,8 +4444,21 @@ async function analisarCenariosMT(){
       const nome = normNomeTurma(t.Name);
       const cap = capacidadeTurmaMT(nome);
       if(cap.semSalaFisica){ excluidas.push({nome, dia:t.dia_de_curso, motivo:'Ecossistema Plus não participa de Mudança de Turma'}); continue; }
+      if(t.modelo==='ecossistema'){ excluidas.push({nome, dia:t.dia_de_curso, motivo:'Turma Ecossistema (executada por parceiro) não participa de Mudança de Turma'}); continue; }
+      if(!modalidadeAtual || !t.modalidade || t.modalidade!==modalidadeAtual){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Modalidade diferente (turma ${rotuloModalidade(t.modalidade)} × jovem ${rotuloModalidade(modalidadeAtual)}) — presencial só troca com presencial, híbrido com híbrido`}); continue; }
       if(!cap.unidade || cap.unidade!==unidadeAtual){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Unidade diferente (${cap.unidade||'sem dados'}) — a troca só pode acontecer dentro da mesma unidade`}); continue; }
       if(t.dia_de_curso===diaAtual){ excluidas.push({nome, dia:t.dia_de_curso, motivo:'Mesmo dia de curso da turma atual'}); continue; }
+      if(entidadeAtual){
+        const entsDaTurma = _mtEntidadesPorTurma[t.id];
+        if(!entsDaTurma || !entsDaTurma.size){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Turma sem jovens em andamento com entidade cadastrada — não dá para confirmar a entidade (jovem: ${entidadeAtual})`}); continue; }
+        if(!entsDaTurma.has(entidadeAtual)){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Entidade diferente — a turma é ${Array.from(entsDaTurma).join(' / ')}; o jovem é ${entidadeAtual}`}); continue; }
+      }
+      if(arcoIdAtual!=null){
+        const arcosDaTurma = arcosPorTurma[t.id];
+        if(!arcosDaTurma || !arcosDaTurma.size){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Turma sem jovens em andamento cadastrados — não dá para confirmar o arco (jovem: ${nomeArco(arcoIdAtual)})`}); continue; }
+        const famAtual = _mtFamiliaArco(arcoIdAtual);
+        if(!Array.from(arcosDaTurma).some(a=>_mtFamiliaArco(a)===famAtual)){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Arco diferente — a turma tem ${Array.from(arcosDaTurma).map(nomeArco).join(' / ')}; o jovem é ${nomeArco(arcoIdAtual)}`}); continue; }
+      }
       candidatas.push(t);
     }
 
@@ -4369,59 +4467,90 @@ async function analisarCenariosMT(){
       const nome = normNomeTurma(t.Name);
       const cap = capacidadeTurmaMT(nome);
       const temVaga = cap.semDados ? null : (cap.livre>0);
+      if(temVaga===false){ excluidas.push({nome, dia:t.dia_de_curso, motivo:`Sem vaga (${cap.jovens}/${cap.capacidade} jovens em ${cap.sala} · ${cap.unidade})`}); continue; }
       const cronoMap = await cronogramaTurmaMT(t.id);
       _mtCronoDestinoPorTurma[nome] = cronoMap;
 
       const info319 = cronoMap[MT_MODULO_PROJETO_FINAL];
       const inicio319 = info319 ? _mtSoData(info319.inicio) : null;
       if(jovemJaComecou319 || (inicio319 && inicio319<=hoje)){
-        excluidas.push({nome, dia:t.dia_de_curso, motivo:'Módulo de Projeto Empreendedor - Entrega 1 - Parte 1 (319) já foi iniciado pela jovem ou pela turma destino'});
+        excluidas.push({nome, dia:t.dia_de_curso, motivo:'Módulo de Projeto Empreendedor - Entrega 1 - Parte 1 (319) já foi iniciado pelo jovem ou pela turma destino'});
         continue;
       }
 
-      let naoVistoCount=0, jaVistoCount=0, ultimoConflito=null, bloqueadoTecnico=null;
-      const naoVistoDetalhe=[], jaVistoDetalhe=[];
-      for(const [modId, info] of Object.entries(cronoMap)){
-        const m = Number(modId);
-        if(!curriculoJovem.has(m)) continue;
-        const inicio = _mtSoData(info.inicio);
-        const fim = _mtSoData(info.fim);
-        if(!inicio) continue;
-        const visto = saberaMT(m);
-        if(inicio<=hoje){
-          if(visto) continue;
-          const gi = grupoDoModulo[m];
-          if(gi!==undefined){
-            const cu = catchUpPorGrupo[gi];
-            if(cu && cu.aplicavel && cu.pendentes.includes(m)) continue;
-            bloqueadoTecnico = {modulo:m};
-            break;
-          } else {
-            naoVistoCount++;
-            naoVistoDetalhe.push({modulo:m, data:info.fim});
+      let inicioSheetsDestino = null;
+      MT_TECNICOS.forEach(m=>{ if(!inCurriculo(m)) return; const i=cronoMap[m]&&_mtSoData(cronoMap[m].inicio); if(i && (!inicioSheetsDestino||i<inicioSheetsDestino)) inicioSheetsDestino=i; });
+      if(inicioSheetsDestino && inicioSheetsDestino<=pisoUniversal){
+        excluidas.push({nome, dia:t.dia_de_curso, motivo:`A turma já começou módulos técnicos (Google Sheets/Excel, raciocínio analítico ou estatística) em ${_mtFmtData(inicioSheetsDestino)} — o jovem não pode entrar depois disso`});
+        continue;
+      }
+
+      // Prazo: a troca tem que acontecer ANTES de o jovem começar módulos técnicos na turma atual ou de a turma destino começar os dela.
+      let prazoSheets = null, prazoMotivo = '';
+      if(inicioSheetsJovem){ prazoSheets=inicioSheetsJovem; prazoMotivo=`a turma atual começa ${nomeModuloMT(moduloTecnicoJovem)} (módulo técnico)`; }
+      if(inicioSheetsDestino && (!prazoSheets || inicioSheetsDestino<prazoSheets)){ prazoSheets=inicioSheetsDestino; prazoMotivo='a turma destino começa os módulos técnicos'; }
+
+      // Menor início de um módulo (e equivalentes) no cronograma da turma atual.
+      const inicioNaOrigem = (m)=>{ let r=null; [m, ...(MT_EQUIV_ALT[m]||[]), ...(MT_EQUIV_PARTES[m]||[])].forEach(x=>{ const i=cronoOrigem[x]&&_mtSoData(cronoOrigem[x].inicio); if(i && (!r||i<r)) r=i; }); return r; };
+      // Avalia entrar na turma destino na data E (uma aula dela): até E o jovem segue na turma atual e vê os módulos dela que começam antes de E.
+      const avaliarEntrada = (E)=>{
+        const repetidos=[], pulados=[], semData=[], emAndamento=[]; let tecnicoPulado=null;
+        for(const [modId, info] of Object.entries(cronoMap)){
+          const m = Number(modId);
+          if(!inCurriculo(m)) continue;
+          const ini = _mtSoData(info.inicio);
+          const oi = inicioNaOrigem(m);
+          // Visto = já concluído no backoffice (ou em catch-up), ou módulo futuro da turma atual que ele conclui antes de sair. Módulo que já começou e não está concluído NÃO conta como visto.
+          const visto = saberaMT(m) || (oi && oi>hoje && oi<E);
+          if(!ini){ if(visto) semData.push({modulo:m}); continue; }
+          if(ini>=E){
+            if(visto && (!fimContrato || ini<=fimContrato)) repetidos.push({modulo:m, data:info.inicio});
+            else if(!visto){ const sts=[m,...(MT_EQUIV_ALT[m]||[]),...(MT_EQUIV_PARTES[m]||[])].map(x=>statusPorModulo[x]); if(sts.some(x=>x==='ativo'||x==='atrasado')) emAndamento.push({modulo:m, data:info.inicio}); }
+          } else if(!visto){
+            if(grupoDoModulo[m]!==undefined){ if(!tecnicoPulado) tecnicoPulado=m; }
+            else pulados.push({modulo:m, data:info.fim});
           }
-        } else if(visto && inicio<=fimContrato){
-          jaVistoCount++;
-          jaVistoDetalhe.push({modulo:m, data:info.inicio});
-          if(!ultimoConflito || (fim && fim>ultimoConflito)) ultimoConflito=fim;
         }
+        return {repetidos, pulados, semData, emAndamento, tecnicoPulado};
+      };
+      const dowDest = MT_DOW[t.dia_de_curso];
+      const limiteBusca = fimContrato || new Date(hoje.getTime()+700*86400000);
+      let escolhida = null, primeiroOkDepoisPrazo = null, melhorAntesPrazo = null;
+      for(let d=new Date(pisoUniversal.getTime()); d<=limiteBusca; d=new Date(d.getTime()+86400000)){
+        const dl = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
+        if(dl.getDay()!==dowDest || isFer(dl) || isRecessoFimAno(dl)) continue;
+        const E = _mtSoData(d);
+        const r = avaliarEntrada(E);
+        const ok = !r.repetidos.length && !r.tecnicoPulado;
+        if(!prazoSheets || E<prazoSheets){
+          if(ok){ escolhida={E, ...r}; break; }
+          if(!melhorAntesPrazo || (r.repetidos.length+(r.tecnicoPulado?1:0))<=(melhorAntesPrazo.r.repetidos.length+(melhorAntesPrazo.r.tecnicoPulado?1:0))) melhorAntesPrazo={E, r};
+        } else if(ok){ primeiroOkDepoisPrazo=E; break; }
       }
-      if(bloqueadoTecnico){
-        excluidas.push({nome, dia:t.dia_de_curso, motivo:`Turma já cobriu o módulo técnico "${nomeModuloMT(bloqueadoTecnico.modulo)}" antes da jovem, fora de uma janela de catch-up em andamento`});
+      if(!escolhida){
+        const rep = melhorAntesPrazo ? melhorAntesPrazo.r.repetidos.map(x=>`${nomeModuloMT(x.modulo)} (${_mtFmtData(x.data)})`).join(', ') : '';
+        let motivo;
+        if(!melhorAntesPrazo){
+          motivo = `Não há aula dessa turma entre ${_mtFmtData(pisoUniversal)} e ${prazoSheets?_mtFmtData(prazoSheets):'o fim do contrato'} (limite: ${prazoMotivo||'fim do contrato'})`;
+        } else {
+          motivo = `Repetiria módulo(s) já visto(s)${rep?': '+rep:''}${melhorAntesPrazo.r.tecnicoPulado?` e pularia o módulo técnico "${nomeModuloMT(melhorAntesPrazo.r.tecnicoPulado)}"`:''} (melhor tentativa antes do prazo: entrar em ${_mtFmtData(melhorAntesPrazo.E)}). `
+            + (primeiroOkDepoisPrazo ? `Sem repetir, só entraria em ${_mtFmtData(primeiroOkDepoisPrazo)}, mas ${prazoMotivo} em ${_mtFmtData(prazoSheets)} — depois disso a troca não é permitida` : (prazoSheets ? `Não existe data sem repetir antes do prazo: ${prazoMotivo} em ${_mtFmtData(prazoSheets)}` : 'Não existe data sem repetir módulo até o fim do contrato'));
+        }
+        excluidas.push({nome, dia:t.dia_de_curso, motivo});
         continue;
       }
-
-      let melhorDia = pisoUniversal;
-      if(ultimoConflito){ const p=new Date(ultimoConflito.getTime()+86400000); if(p>melhorDia) melhorDia=p; }
+      const melhorDia = escolhida.E;
+      const naoVistoCount = escolhida.pulados.length, jaVistoCount = 0;
+      const naoVistoDetalhe = escolhida.pulados, jaVistoDetalhe = [], semDataDestino = escolhida.semData, emAndamentoDestino = escolhida.emAndamento;
 
       const diferenca = naoVistoCount + jaVistoCount;
       const jovensNaTurma = await _mtJovensNaTurma(t.id);
       const agora = new Date();
       const proximasAulas = Object.keys(cronoMap).map(k=>({modulo:Number(k), inicio:cronoMap[k].inicio, fim:cronoMap[k].fim}))
-        .filter(a=>curriculoJovem.has(a.modulo) && a.fim && a.fim>=agora)
-        .sort((a,b)=>a.fim-b.fim).slice(0,6);
+        .filter(a=>inCurriculo(a.modulo) && a.inicio && _mtSoData(a.inicio)>=melhorDia)
+        .sort((a,b)=>new Date(a.inicio)-new Date(b.inicio)).slice(0,6);
 
-      cenarios.push({nome, dia:t.dia_de_curso, cap, temVaga, jovensNaTurma, diferenca, naoVistoCount, jaVistoCount, naoVistoDetalhe, jaVistoDetalhe, melhorDia, proximasAulas, dataInicio:t.data_de_inicio, dataFim:t.data_de_termino});
+      cenarios.push({nome, dia:t.dia_de_curso, cap, temVaga, jovensNaTurma, diferenca, naoVistoCount, jaVistoCount, naoVistoDetalhe, jaVistoDetalhe, melhorDia, proximasAulas, dataInicio:t.data_de_inicio, dataFim:t.data_de_termino, prazoSheets, prazoMotivo, semDataDestino, emAndamentoDestino});
     }
 
     cenarios.sort((a,b)=> (a.diferenca-b.diferenca) || (a.melhorDia-b.melhorDia));
@@ -4446,13 +4575,18 @@ async function analisarCenariosMT(){
       }
     }
 
+    const motivosTodos = excluidas.map(e=>e.motivo||'');
+    const tipoMsg = motivosTodos.some(m=>/^Repetiria|já começou módulos técnicos|Não há aula/.test(m)) ? 'destino' : 'geral';
     let h = '';
     h += `<div style="margin-bottom:14px"><b style="font-size:16px">${nomeCompleto||'(sem nome)'}</b><div style="font-size:12px;color:var(--mu);margin-top:2px">matrícula ${j.id} · turma atual <b>${nomeAtual}</b> (${diaAtual}) · início ${_mtFmtData(turmaAtualInfo.data_de_inicio)} · término ${_mtFmtData(turmaAtualInfo.data_de_termino)} · ${modulosConcluidosCount} módulo(s) concluído(s)</div></div>`;
 
+    const pontoVirada = inicioSheetsJovem ? `<div style="background:#fff7ed;border:1px solid #fdba7455;border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px">⏳ <b>Ponto de virada:</b> ${_mtFmtData(inicioSheetsJovem)}. Nessa data a turma atual (${nomeAtual}) começa <b>${nomeModuloMT(moduloTecnicoJovem)}</b>, o primeiro módulo técnico do jovem. A troca só é possível <b>antes</b> disso; a partir daí, não.</div>` : '';
+    h += `<div style="font-size:11px;color:var(--mu);margin-bottom:10px">Regras aplicadas: mesma unidade · mesma modalidade (${rotuloModalidade(modalidadeAtual)}) · mesmo arco (${arcoIdAtual!=null?nomeArco(arcoIdAtual):'jovem sem arco — não validado'}) · mesma entidade (${entidadeAtual||'não cadastrada'}) · nem o jovem nem a turma destino podem ter começado módulos técnicos (Google Sheets/Excel, raciocínio analítico, estatística) · o jovem não pode repetir módulo que já viu.</div>`;
+    h += pontoVirada;
     h += hDiasPref;
 
     if(!cenarios.length){
-      h += `<div class="alerta err">Nenhuma turma compatível encontrada — todas as opções na mesma unidade, em outro dia, esbarraram em bloqueio de módulo técnico, no módulo de projeto final, ou não há turma disponível.</div>`;
+      h += `<div class="alerta err">Nenhuma turma compatível encontrada — todas as opções na mesma unidade, em outro dia, esbarraram em bloqueio de módulo técnico, no módulo de projeto final, ou não há turma disponível.</div>${_mtCaixaMensagemCS(tipoMsg)}`;
     } else {
       const ordenados = diasPref.length ? [...cenarios].sort((a,b)=>{
         const ap = diasPref.includes(a.dia) ? 0 : 1;
@@ -4461,7 +4595,8 @@ async function analisarCenariosMT(){
       }) : cenarios;
       const top = ordenados[0];
       const podeJa = top.melhorDia<=hoje;
-      h += `<div style="background:#e8fff9;border:1px solid #10b98155;border-radius:var(--r);padding:12px 14px;margin-bottom:14px"><b>✅ Mudança de turma é possível.</b><br>Recomendação: <b>${top.nome}</b> (${top.dia}) — ${top.diferenca===0?'nenhum módulo perdido ou repetido':`${top.naoVistoCount} módulo(s) não visto(s) pela jovem, ${top.jaVistoCount} módulo(s) já visto(s) pela jovem`}. ${podeJa?'Pode mudar a partir de hoje.':`Melhor data para a troca: ${_mtFmtData(top.melhorDia)}.`}</div>`;
+      const foraDoPedido = diasPref.length && !diasPref.includes(top.dia);
+      h += `<div style="background:${foraDoPedido?'#fffbeb':'#e8fff9'};border:1px solid ${foraDoPedido?'#fcd34d55':'#10b98155'};border-radius:var(--r);padding:12px 14px;margin-bottom:14px"><b>${foraDoPedido?'⚠ Nenhuma turma nos dias pedidos — só há opção em outro dia.':'✅ Mudança de turma é possível.'}</b><br>Recomendação: <b>${top.nome}</b> (${top.dia}) — ${top.diferenca===0?'nenhum módulo perdido ou repetido':`${top.naoVistoCount} módulo(s) não visto(s) pelo jovem, ${top.jaVistoCount} módulo(s) já visto(s) pelo jovem`}. ${podeJa?'Pode mudar a partir de hoje.':`Primeira aula na turma: ${_mtFmtData(top.melhorDia)}.`}</div>${foraDoPedido?_mtCaixaMensagemCS(tipoMsg):''}`;
 
       h += '<div style="font-size:12px;color:var(--mu);margin-bottom:8px">Outros cenários, do mais pro menos compatível:</div>';
 
@@ -4478,11 +4613,14 @@ async function analisarCenariosMT(){
         h += `<div style="background:${bgTop};border:1px solid ${corBorda};border-radius:var(--r);padding:12px 14px;margin-bottom:10px">`;
         h += `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><b style="font-size:14px">${c.nome}</b><span style="font-size:12px;color:var(--mu);text-transform:capitalize;margin-left:8px">${c.dia}</span></div><span style="font-size:12px;font-weight:600">${vagaLabel}</span></div>`;
         h += `<div style="margin-top:4px;font-size:12px;color:var(--mu)">Turma: início ${_mtFmtData(c.dataInicio)} · término ${_mtFmtData(c.dataFim)} · ${c.jovensNaTurma===null?'—':c.jovensNaTurma} jovem(ns) atualmente na turma · melhor data para a troca: <b>${melhorDiaTxt}</b></div>`;
-        h += c.naoVistoCount ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:4px">Módulo(s) não visto(s) pela jovem que vai mudar de turma (${c.naoVistoCount}) — a turma já deu, ela precisa repor:</div><div>${c.naoVistoDetalhe.map(x=>`<span style="font-size:11px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d55;border-radius:6px;padding:2px 6px;margin:0 4px 4px 0;display:inline-block">${nomeModuloMT(x.modulo)}</span>`).join('')}</div></div>` : '<div style="margin-top:10px;font-size:12px;color:#0a7a60">Nenhum módulo não visto — cronogramas totalmente compatíveis nesse quesito.</div>';
+        h += c.prazoSheets ? `<div style="margin-top:8px;font-size:12px;background:#fff7ed;border:1px solid #fdba7455;border-radius:6px;padding:6px 8px">⏳ Primeira aula possível sem repetir módulo: <b>${_mtFmtData(c.melhorDia)}</b> · limite para a troca: antes de <b>${_mtFmtData(c.prazoSheets)}</b> (${c.prazoMotivo}).</div>` : '';
+        h += (c.emAndamentoDestino && c.emAndamentoDestino.length) ? `<div style="margin-top:8px;font-size:12px;background:#fef2f2;border:1px solid #fca5a555;border-radius:6px;padding:6px 8px">⚠ Módulo(s) <b>em andamento</b> (não concluídos) na turma atual que a turma destino ainda vai dar: ${c.emAndamentoDestino.map(x=>nomeModuloMT(x.modulo)+' ('+_mtFmtData(x.data)+')').join(', ')}. Se o jovem concluir antes da troca, eles apareceriam repetidos — confira o status antes de trocar.</div>` : '';
+        h += (c.semDataDestino && c.semDataDestino.length) ? `<div style="margin-top:8px;font-size:12px;background:#fef2f2;border:1px solid #fca5a555;border-radius:6px;padding:6px 8px">⚠ Módulo(s) <b>sem data</b> no cronograma da turma destino que o jovem já fez — confirme que não vão aparecer para ele: ${c.semDataDestino.map(x=>nomeModuloMT(x.modulo)).join(', ')}.</div>` : '';
+        h += c.naoVistoCount ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:4px">Módulo(s) que a turma destino dá antes da entrada e o jovem não vai ter visto (${c.naoVistoCount}) — ele precisa repor no final:</div><div>${c.naoVistoDetalhe.map(x=>`<span style="font-size:11px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d55;border-radius:6px;padding:2px 6px;margin:0 4px 4px 0;display:inline-block">${nomeModuloMT(x.modulo)}</span>`).join('')}</div></div>` : '<div style="margin-top:10px;font-size:12px;color:#0a7a60">Nenhum módulo não visto — cronogramas totalmente compatíveis nesse quesito.</div>';
 
-        h += c.jaVistoCount ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:4px">Módulo(s) já visto(s) pela jovem que vai mudar de turma (${c.jaVistoCount}) — a turma ainda vai dar, enquanto o contrato estaria ativo:</div><div>${c.jaVistoDetalhe.map(x=>`<span style="font-size:11px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a555;border-radius:6px;padding:2px 6px;margin:0 4px 4px 0;display:inline-block">${nomeModuloMT(x.modulo)} (${_mtFmtData(x.data)})</span>`).join('')}</div></div>` : '';
+        h += c.jaVistoCount ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:4px">Módulo(s) já visto(s) pelo jovem que vai mudar de turma (${c.jaVistoCount}) — a turma ainda vai dar, enquanto o contrato estaria ativo:</div><div>${c.jaVistoDetalhe.map(x=>`<span style="font-size:11px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a555;border-radius:6px;padding:2px 6px;margin:0 4px 4px 0;display:inline-block">${nomeModuloMT(x.modulo)} (${_mtFmtData(x.data)})</span>`).join('')}</div></div>` : '';
 
-        h += (c.proximasAulas && c.proximasAulas.length) ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:var(--mu);margin-bottom:4px">📅 Linha do tempo — próximas aulas na turma destino:</div><div style="border-left:2px solid var(--br);padding-left:10px">${c.proximasAulas.map(a=>`<div style="font-size:12px;margin-bottom:4px"><b>${a.fim?_mtFmtData(a.fim):'sem data'}</b> — ${nomeModuloMT(a.modulo)}</div>`).join('')}</div></div>` : '';
+        h += (c.proximasAulas && c.proximasAulas.length) ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;color:var(--mu);margin-bottom:4px">📅 Linha do tempo — aulas da turma destino a partir da entrada:</div><div style="border-left:2px solid var(--br);padding-left:10px">${c.proximasAulas.map(a=>`<div style="font-size:12px;margin-bottom:4px"><b>${a.inicio?_mtFmtData(a.inicio):'sem data'}</b> — ${nomeModuloMT(a.modulo)}</div>`).join('')}</div></div>` : '';
 
         h += `<div style="margin-top:10px"><button onclick="abrirModalMT('${nomeEscapado}')" style="background:none;border:1px solid var(--br);border-radius:var(--rs);padding:4px 10px;font-size:11px;cursor:pointer;color:var(--blue)">🔍 Ver de-para de cronogramas</button></div>`;
 
