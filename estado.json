@@ -104,16 +104,6 @@
       "data": "2027-01-26",
       "empresas": [
         {
-          "id": "emp1797016387359khchul86ib",
-          "nome": "Empresa",
-          "jovens": 1,
-          "status": "Em aberto",
-          "turma": null,
-          "dia": null,
-          "sala": null,
-          "unidade": null
-        },
-        {
           "id": "emp1797016394975",
           "nome": "Disney",
           "jovens": 1,
