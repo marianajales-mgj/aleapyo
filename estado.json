@@ -97,19 +97,7 @@
     {
       "id": "e1796344523304",
       "data": "2027-01-25",
-      "empresas": [
-        {
-          "id": "emp1796344534552",
-          "nome": "Disney",
-          "jovens": 1,
-          "status": "Em aberto",
-          "turma": "EM15",
-          "dia": "sexta",
-          "sala": "Sala 2",
-          "unidade": "Polo Liberdade",
-          "pl": "Novo(a) PL"
-        }
-      ]
+      "empresas": []
     },
     {
       "id": "e1797016387359",
@@ -124,6 +112,17 @@
           "dia": null,
           "sala": null,
           "unidade": null
+        },
+        {
+          "id": "emp1797016394975",
+          "nome": "Disney",
+          "jovens": 1,
+          "status": "Em aberto",
+          "turma": null,
+          "dia": null,
+          "sala": null,
+          "unidade": null,
+          "pl": null
         }
       ]
     },
@@ -444,15 +443,6 @@
       "modalidade": "presencial",
       "pl": "Novo(a) PL 2",
       "entrada": "2027-01-11"
-    },
-    "EM15": {
-      "nome": "EM15",
-      "dia": "sexta",
-      "sala": "Sala 2",
-      "unidade": "Polo Liberdade",
-      "modalidade": "presencial",
-      "pl": "Novo(a) PL",
-      "entrada": "2027-01-25"
     }
   },
   "decisoesSalas": {
